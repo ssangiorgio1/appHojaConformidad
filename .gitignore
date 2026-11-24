@@ -16,3 +16,6 @@ build/
 web/public/Wara-manual de marca*.pdf
 
 .cache/
+
+# credenciales del entorno de pruebas locales
+api/.env.pruebas
