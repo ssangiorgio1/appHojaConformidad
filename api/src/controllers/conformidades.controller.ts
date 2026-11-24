@@ -185,6 +185,7 @@ export const createConformidad = asyncHandler(async (req: Request, res: Response
     elementosIntervenidosDetalle: body.elementosIntervenidosDetalle,
     dispositivosAccion: body.dispositivosAccion,
     unidadNoRevisable: body.unidadNoRevisable ?? null,
+    equipoNoEncontrado: body.equipoNoEncontrado ?? null,
     preFinalizadoAt: body.preFinalizadoAt ? new Date(body.preFinalizadoAt) : null,
     ubicacionEquipo: body.ubicacionEquipo ?? '',
     cambioEquipoRazon: body.cambioEquipoRazon ?? null,
@@ -375,7 +376,7 @@ export const patchConformidad = asyncHandler(async (req: Request, res: Response)
     throw new HttpError(400, 'PRE must be finished before submitting POST data');
   }
 
-  const topLevel = ['numero', 'cliente', 'fecha', 'hora', 'matricula', 'tipoUnidad', 'instalador', 'responsableEmpresa', 'tipoServicio', 'motivoIntervencion', 'motivoIntervencionDetalle', 'actualizacionSobre', 'actualizacionNumero', 'elementosIntervenidos', 'elementosIntervenidosDetalle', 'dispositivosAccion', 'unidadNoRevisable', 'ubicacionEquipo', 'cambioEquipoRazon', 'cambioEquipoRazonDetalle', 'instalaSensorModulo'] as const;
+  const topLevel = ['numero', 'cliente', 'fecha', 'hora', 'matricula', 'tipoUnidad', 'instalador', 'responsableEmpresa', 'tipoServicio', 'motivoIntervencion', 'motivoIntervencionDetalle', 'actualizacionSobre', 'actualizacionNumero', 'elementosIntervenidos', 'elementosIntervenidosDetalle', 'dispositivosAccion', 'unidadNoRevisable', 'equipoNoEncontrado', 'ubicacionEquipo', 'cambioEquipoRazon', 'cambioEquipoRazonDetalle', 'instalaSensorModulo'] as const;
   for (const key of topLevel) {
     if (body[key] !== undefined) (record as unknown as Record<string, unknown>)[key] = body[key];
   }

@@ -54,14 +54,19 @@ export const MOTIVO_INTERVENCION_OPTIONS: MotivoIntervencion[] = [
   'otro',
 ];
 
-// Desinstalación en una unidad que no se puede revisar (destruida, chocada o incendiada): el técnico saltea el checklist del PRE
-// y del POST con un motivo y una descripción. El PDF del cliente muestra un recuadro "Checklist no realizado" en lugar de la tabla.
-export type UnidadNoRevisableMotivo = 'destruccion_total' | 'chocada' | 'incendiada';
+// Unidad que no se puede revisar: el técnico saltea el checklist del PRE y del POST con un motivo y una descripción. El PDF del cliente
+// muestra un recuadro "Checklist no realizado" en lugar de la tabla. En una desinstalación vale cualquier motivo (destruida, chocada,
+// incendiada, sin batería); en el resto de los servicios (instalación, cambio de unidad, intervención) solo 'sin_bateria'.
+// 'otro' (solo desinstalación): descripción libre y obligatoria que SALE en el PDF del cliente.
+export type UnidadNoRevisableMotivo = 'destruccion_total' | 'chocada' | 'incendiada' | 'sin_bateria' | 'en_reparacion' | 'otro';
 
 export const UNIDAD_NO_REVISABLE_LABELS: Record<UnidadNoRevisableMotivo, string> = {
   destruccion_total: 'Destrucción total',
   chocada: 'Chocada',
   incendiada: 'Incendiada',
+  sin_bateria: 'Sin batería',
+  en_reparacion: 'En reparación',
+  otro: 'Otro',
 };
 
 export interface UnidadNoRevisable {
@@ -70,8 +75,20 @@ export interface UnidadNoRevisable {
 }
 
 // true si el técnico marcó que la unidad no se puede revisar (ya eligió el motivo).
+// Desinstalación: el cliente avisó que ya habían desinstalado el equipo, pero el técnico llegó y no lo encuentra (el cliente lo perdió o
+// no sabe dónde está). Queda asentado con el detalle; no se exigen los datos ni las fotos del equipo retirado.
+export interface EquipoNoEncontrado {
+  detalle: string;
+}
+
 export function checklistOmitido(r: { unidadNoRevisable?: UnidadNoRevisable | null }): boolean {
   return !!r.unidadNoRevisable?.motivo;
+}
+
+// Lo mismo, pero respetando qué motivos admite cada servicio: en una desinstalación (esRetiro) cualquiera; en el resto, solo 'sin_bateria'.
+export function checklistOmitidoPara(r: { unidadNoRevisable?: UnidadNoRevisable | null }, esRetiro: boolean): boolean {
+  const motivo = r.unidadNoRevisable?.motivo;
+  return !!motivo && (esRetiro || motivo === 'sin_bateria');
 }
 
 // Sobre qué se actualizó el firmware / software (solo motivoIntervencion 'actualizacion_firmware').
@@ -213,12 +230,16 @@ export function servicioLabel(c: {
 // 'actualizacion_4g': migración de 3G a 4G que el cliente conoce de antemano → figura en el PDF del cliente.
 // 'orden_interna': el mismo cambio de 3G a 4G pero por orden interna de la empresa; si el cliente pidió solo un sensor o módulo,
 // el cambio NO figura en su PDF (ver ocultaCambioEquipoEnPdf) y queda completo en el panel.
-export type CambioEquipoRazon = 'equipo_danado' | 'pantalla_danada' | 'actualizacion_4g' | 'orden_interna' | 'otro';
+// 'pantalla_a_gps': la unidad tenía equipo con pantalla de 10" y pasa a equipo GPS común; la pantalla vuelve a laboratorio.
+// 'gps_a_pantalla': la inversa — la unidad tenía equipo GPS común y pasa a equipo con pantalla de 10"; la pantalla vuelve del laboratorio y se retira el GPS.
+export type CambioEquipoRazon = 'equipo_danado' | 'pantalla_danada' | 'pantalla_a_gps' | 'gps_a_pantalla' | 'actualizacion_4g' | 'orden_interna' | 'otro';
 
 export const CAMBIO_EQUIPO_RAZON_LABELS: Record<CambioEquipoRazon, string> = {
   equipo_danado: 'Equipo GPS',
   // Solo el equipo con pantalla de 10" integrada: una pantalla separada del equipo no es un cambio de equipo.
   pantalla_danada: 'Pantalla 10"',
+  pantalla_a_gps: 'Pantalla 10" a GPS',
+  gps_a_pantalla: 'GPS a Pantalla 10"',
   actualizacion_4g: 'Actualización de 2G, 3G a 4G',
   // Que no figura en el PDF del cliente se avisa con un cartel al elegirla, no en el botón.
   orden_interna: 'Cambio por incompatibilidad del equipo',
@@ -458,6 +479,10 @@ export interface ConformidadRecord {
   actualizacionNumero?: string;
   // Solo desinstalación: la unidad no se puede revisar y se saltea el checklist (ver UnidadNoRevisable).
   unidadNoRevisable?: UnidadNoRevisable | null;
+  // Solo desinstalación: el equipo no se encontró (ver EquipoNoEncontrado).
+  equipoNoEncontrado?: EquipoNoEncontrado | null;
+  // Solo lo que usa el PDF: la unidad no tiene batería, el equipo no se pudo probar (el registro completo vive en la PWA, API y panel).
+  verificacionEquipo?: { sinBateria?: boolean } | null;
   // Solo 'reinicio_manual' y 'actualizacion_firmware': qué se reinició / actualizó y su N° de serie (ver DispositivoAccion).
   dispositivosAccion?: Partial<Record<DispositivoAccion, string>>;
   // Dónde quedó instalado el equipo (texto libre, junto a la foto "Ubicación y colocación"). Solo uso interno: no va al PDF;

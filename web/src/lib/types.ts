@@ -1,4 +1,4 @@
-import type { Checklist, Equipo, SatisfaccionFirma, TipoServicio, MotivoIntervencion, CambioEquipoRazon, ActualizacionSobre, AccionElemento, DetalleElementoIntervenido, DispositivoAccion, UnidadNoRevisable } from '@wara/shared';
+import type { Checklist, Equipo, SatisfaccionFirma, TipoServicio, MotivoIntervencion, CambioEquipoRazon, ActualizacionSobre, AccionElemento, DetalleElementoIntervenido, DispositivoAccion, UnidadNoRevisable, EquipoNoEncontrado } from '@wara/shared';
 
 // Mirrors api/src/models/Usuario.ts
 export type UsuarioRole = 'tecnico' | 'admin' | 'superadmin' | 'coordinacion' | 'mesa_ayuda';
@@ -153,6 +153,8 @@ export interface VerificacionEquipo {
   problemas: string[];
   avanzoBajoResponsabilidad: boolean;
   intentos?: number | null;
+  // La unidad no tiene batería: el equipo no se pudo probar (no es "bajo responsabilidad").
+  sinBateria?: boolean;
   at: string | null;
 }
 
@@ -175,6 +177,8 @@ export interface ConformidadDoc {
   ubicacionEquipo?: string;
   // Desinstalación de una unidad destruida, chocada o incendiada: se salteó el checklist (ver UnidadNoRevisable en @wara/shared).
   unidadNoRevisable?: UnidadNoRevisable | null;
+  // Desinstalación: el cliente avisó que ya habían desinstalado el equipo y no lo encuentra o lo perdió.
+  equipoNoEncontrado?: EquipoNoEncontrado | null;
   cambioEquipoRazon?: CambioEquipoRazon | null;
   cambioEquipoRazonDetalle?: string;
   // Intervención que además instala un sensor o módulo (ver ocultaCambioEquipoEnPdf en @wara/shared).
@@ -330,6 +334,8 @@ export interface RetiroEquipoDoc {
   observaciones?: string;
   // El equipo entregado se instala en otra unidad (cambio de unidad). Dato interno: no figura en el acta ni en Odoo.
   reinstalaEnOtraUnidad?: boolean;
+  // El cliente avisó que ya había desinstalado el equipo, pero no lo encuentra o lo extravió: no se recibió ningún equipo.
+  equipoExtraviado?: boolean;
   firma?: { url?: string; nombreFirmante?: string; motivo?: string; firmedAt?: string } | null;
   fotos?: Array<{ url: string }>;
   // Envío del PDF del acta al ticket de Odoo (best-effort): cuándo salió, o por qué falló.

@@ -211,6 +211,8 @@ const VerificacionEquipoSchema = new Schema(
     avanzoBajoResponsabilidad: { type: Boolean, default: false },
     // Veces que el técnico tocó "Verificar" en el paso de control (la PWA exige 3 antes de dejar avanzar sin confirmar).
     intentos: { type: Number, default: null },
+    // La unidad no tiene batería: el equipo no se pudo probar. No es avanzoBajoResponsabilidad.
+    sinBateria: { type: Boolean, default: false },
     at: { type: Date, default: null },
   },
   { _id: false },
@@ -253,9 +255,11 @@ const ConformidadSchema = new Schema(
     completoRecibidoAt: { type: Date, default: null },
     // Desinstalación de una unidad destruida, chocada o incendiada: se salteó el checklist. { motivo, detalle } (ver @wara/shared).
     unidadNoRevisable: { type: Schema.Types.Mixed, default: null },
+    // Desinstalación en la que el cliente avisó que ya habían desinstalado el equipo pero no lo encuentra o lo perdió: { detalle } (ver @wara/shared).
+    equipoNoEncontrado: { type: Schema.Types.Mixed, default: null },
     // Dónde quedó instalado el equipo (texto libre del técnico). Uso interno: no va al PDF.
     ubicacionEquipo: { type: String, default: '' },
-    cambioEquipoRazon: { type: String, enum: ['equipo_danado', 'pantalla_danada', 'actualizacion_4g', 'orden_interna', 'otro'], default: null },
+    cambioEquipoRazon: { type: String, enum: ['equipo_danado', 'pantalla_danada', 'pantalla_a_gps', 'gps_a_pantalla', 'actualizacion_4g', 'orden_interna', 'otro'], default: null },
     cambioEquipoRazonDetalle: { type: String, default: '' },
     // Intervención que además instala un sensor o módulo (ver ocultaCambioEquipoEnPdf en @wara/shared).
     instalaSensorModulo: { type: Boolean, default: false },

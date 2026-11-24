@@ -52,6 +52,8 @@ export const createRetiroEquipoSchema = z
     observaciones: z.string().trim().max(1000).optional(),
     // Cambio de unidad: el equipo entregado se instala en otra unidad en vez de volver al laboratorio.
     reinstalaEnOtraUnidad: z.boolean().optional(),
+    // El cliente había avisado que desinstaló el equipo, pero al retirarlo no lo encuentra o lo extravió: queda asentado en el acta.
+    equipoExtraviado: z.boolean().optional(),
     firma: firmaSchema.nullable().optional(),
     // Fotos del equipo / sensor (mismo criterio que la firma: solo URLs del bucket público de R2).
     fotos: z
@@ -60,6 +62,11 @@ export const createRetiroEquipoSchema = z
       .optional(),
     // Momento real del toque cuando se envía sin señal (ISO).
     ocurrioAt: z.string().datetime().optional(),
+  })
+  // Solo se puede extraviar lo que el cliente iba a entregar.
+  .refine((d) => !d.equipoExtraviado || d.modalidad === 'entrega', {
+    message: 'El extravío solo aplica al retiro de un equipo que entregaba el cliente',
+    path: ['equipoExtraviado'],
   })
   // Dejar el equipo para retirar exige decir dónde o con quién queda; si no, no hay cómo ubicarlo después.
   .refine((d) => d.modalidad !== 'deja_para_retirar' || !!(d.entrega?.lugar || d.entrega?.nombre), {

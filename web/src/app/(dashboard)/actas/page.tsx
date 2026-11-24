@@ -35,6 +35,7 @@ function nombreTecnico(a: RetiroEquipoDoc): string {
 
 // N° de equipo del acta, con un "+N" si se entregaron más (el primero va en `equipo`, el resto en `equiposExtra`).
 function equipoResumen(a: RetiroEquipoDoc): string {
+  if (a.equipoExtraviado) return 'No se recibió: extraviado';
   const principal = a.equipo?.numero || a.equipo?.imei || '';
   const extras = (a.equiposExtra ?? []).length;
   if (!principal && !extras) return '—';
@@ -70,10 +71,14 @@ function DetalleActa({ a }: { a: RetiroEquipoDoc }) {
         <Dato etiqueta={a.modalidad === 'entrega' ? 'Quién entrega' : 'Queda con'}>{entrega.nombre || '—'}</Dato>
         <Dato etiqueta="Teléfono">{entrega.telefono || '—'}</Dato>
         {a.modalidad === 'deja_para_retirar' && <Dato etiqueta="Dónde queda">{entrega.lugar || '—'}</Dato>}
-        <Dato etiqueta="Equipo">
-          N° {a.equipo?.numero || '—'}
-          {a.equipo?.imei ? <span className="text-muted"> · IMEI {a.equipo.imei}</span> : null}
-        </Dato>
+        {a.equipoExtraviado ? (
+          <Dato etiqueta="Equipo">El cliente avisó que ya lo había desinstalado, pero no lo encuentra o lo extravió. No se recibió ningún equipo.</Dato>
+        ) : (
+          <Dato etiqueta="Equipo">
+            N° {a.equipo?.numero || '—'}
+            {a.equipo?.imei ? <span className="text-muted"> · IMEI {a.equipo.imei}</span> : null}
+          </Dato>
+        )}
         {extras.length > 0 && (
           <Dato etiqueta={`Otros equipos (${extras.length})`}>
             <ul>
@@ -467,6 +472,7 @@ export default function ActasPage() {
                       <div className="p-3.5 text-[13px] font-semibold text-muted">{a.ticketOdooId ? `#${a.ticketOdooId}` : '—'}</div>
                       <div className="flex flex-col items-start gap-1 p-3.5">
                         <Badge tone={MODALIDAD_TONE[a.modalidad]}>{MODALIDAD_LABEL[a.modalidad]}</Badge>
+                        {a.equipoExtraviado && <Badge tone="bad">Equipo extraviado</Badge>}
                         {estado && <Badge tone={ESTADO_EQUIPO_TONE[estado]}>Equipo {ESTADO_EQUIPO_LABEL[estado].toLowerCase()}</Badge>}
                       </div>
                       <div className="p-3.5 text-[13px] font-semibold">{equipoResumen(a)}</div>

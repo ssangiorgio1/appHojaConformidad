@@ -74,6 +74,21 @@ export function LlegadaTardeAviso({ c }: { c: ConformidadDoc }) {
 // a este dato (sin `verificacionEquipo`) no muestran nada, porque no se puede afirmar nada de ellas.
 export function VerificacionEquipoAviso({ c }: { c: ConformidadDoc }) {
   const v = c.verificacionEquipo;
+  // Sin batería: no es un avance bajo responsabilidad, el técnico declaró que no había nada que probar.
+  if (v?.sinBateria) {
+    return (
+      <div className="mt-2 rounded-md border border-warning-200 bg-warning-50 p-3 text-xs text-warning-700">
+        <div className="flex items-center gap-1.5 font-extrabold">
+          <IconAlertTriangle size={14} />
+          El equipo no se pudo probar: la unidad no tiene batería
+        </div>
+        <div className="mt-0.5 font-medium">
+          Declarado por el técnico{v.at ? ` (${formatIsoDateTime(v.at)})` : ''}. Las revisiones de conexión, sensores, ignición y pánico
+          quedaron sin confirmar.
+        </div>
+      </div>
+    );
+  }
   if (!v?.avanzoBajoResponsabilidad) return null;
   return (
     <div className="mt-2 rounded-md border border-warning-200 bg-warning-50 p-3 text-xs text-warning-700">
@@ -239,6 +254,13 @@ export function ConformidadResumenBody({ c, mostrarTicket = true }: { c: Conform
             </InfoField>
           )}
         
+          {/* Desinstalación: el cliente avisó que ya habían desinstalado el equipo, pero no lo encuentra o lo perdió. */}
+          {c.equipoNoEncontrado && (
+            <InfoField label="Equipo no encontrado">
+              <Badge tone="warn">El cliente no lo encuentra o lo perdió</Badge>
+              {c.equipoNoEncontrado.detalle?.trim() && <span className="ml-1.5">{c.equipoNoEncontrado.detalle.trim()}</span>}
+            </InfoField>
+          )}
           {c.tipoServicio === 'cambio_unidad' && c.cambioUnidad?.rol && (
             <InfoField label="Cambio de unidad">
               {c.cambioUnidad.rol === 'origen' ? 'Unidad de origen (desinstalación)' : 'Unidad de destino (instalación)'}
@@ -279,6 +301,18 @@ export function ConformidadResumenBody({ c, mostrarTicket = true }: { c: Conform
           {/* Dónde quedó instalado, según el técnico (uso interno, no va al PDF). */}
           {c.ubicacionEquipo?.trim() && <InfoField label="Ubicación del equipo">{c.ubicacionEquipo.trim()}</InfoField>}
         </div>
+
+        {/* Cambio entre equipo con pantalla de 10" y equipo GPS: mismo texto que ve el técnico al elegir la razón en la PWA. */}
+        {c.tipoServicio === 'reparacion' && c.motivoIntervencion === 'cambio_equipo' && c.cambioEquipoRazon === 'pantalla_a_gps' && (
+          <div className="rounded-md border border-line bg-bg px-3 py-2 text-[12.5px] font-semibold text-muted">
+            La pantalla de 10&quot; <b>vuelve a laboratorio</b> y la unidad queda con equipo GPS.
+          </div>
+        )}
+        {c.tipoServicio === 'reparacion' && c.motivoIntervencion === 'cambio_equipo' && c.cambioEquipoRazon === 'gps_a_pantalla' && (
+          <div className="rounded-md border border-line bg-bg px-3 py-2 text-[12.5px] font-semibold text-muted">
+            La pantalla de 10&quot; <b>vuelve del laboratorio</b> y se retira el equipo GPS.
+          </div>
+        )}
 
         {ocultaCambioEquipoEnPdf(c) && (
           <div className="rounded-md border border-line bg-bg px-3 py-2 text-[12.5px] font-semibold text-muted">

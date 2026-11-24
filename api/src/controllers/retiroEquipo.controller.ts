@@ -56,7 +56,8 @@ export const createRetiroEquipo = asyncHandler(async (req: Request, res: Respons
     adicionales: body.adicionales ?? [],
     entrega: body.entrega ?? {},
     observaciones: body.observaciones ?? '',
-    reinstalaEnOtraUnidad: body.modalidad === 'entrega' && body.reinstalaEnOtraUnidad === true,
+    reinstalaEnOtraUnidad: body.modalidad === 'entrega' && body.reinstalaEnOtraUnidad === true && body.equipoExtraviado !== true,
+    equipoExtraviado: body.modalidad === 'entrega' && body.equipoExtraviado === true,
     firma: body.firma ?? null,
     fotos: body.fotos ?? [],
   });
@@ -73,6 +74,7 @@ export const createRetiroEquipo = asyncHandler(async (req: Request, res: Respons
         ticketNumero: acta.ticketOdooId,
         tecnicoNombre: tecnico?.nombre || tecnico?.email || '',
         modalidad: acta.modalidad,
+        equipoExtraviado: acta.equipoExtraviado === true,
         fechaHora,
         equipo: acta.equipo ?? {},
         equiposExtra: acta.equiposExtra,
@@ -87,7 +89,7 @@ export const createRetiroEquipo = asyncHandler(async (req: Request, res: Respons
         ticketId: acta.ticketOdooId,
         pdfBuffer,
         fileName: `${acta.modalidad === 'entrega' ? 'retiro' : 'entrega'}_equipo_${nombre}.pdf`,
-        resumenHtml: `<p><b>${acta.modalidad === 'entrega' ? 'Retiro de equipo (lo entregó el cliente)' : 'Entrega de equipo (lo dejó el técnico)'}</b> — ${esc(acta.subtareaNombre)} (${esc(acta.clienteNombre)}).</p><p>${esc(formatoFechaHora(fechaHora))}. Se adjunta el acta.</p>`,
+        resumenHtml: `<p><b>${acta.equipoExtraviado ? 'Retiro de equipo: el cliente no lo encuentra o lo extravió' : acta.modalidad === 'entrega' ? 'Retiro de equipo (lo entregó el cliente)' : 'Entrega de equipo (lo dejó el técnico)'}</b> — ${esc(acta.subtareaNombre)} (${esc(acta.clienteNombre)}).</p><p>${esc(formatoFechaHora(fechaHora))}. Se adjunta el acta.</p>`,
       });
       acta.pdfAt = new Date();
       acta.pdfError = '';

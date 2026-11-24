@@ -16,7 +16,7 @@ import {
   type PhotoSlotDef,
 } from './photoSlots.js';
 import { getServiceMode } from './serviceMode.js';
-import { ACCION_ELEMENTO_LABELS, FOTO_ELEMENTO_INTERVENIDO_PREFIX, UNIDAD_NO_REVISABLE_LABELS, accionConDispositivos, checklistOmitido, detalleElementoTexto, dispositivosAccionTexto, MOTIVO_INTERVENCION_LABELS, SATISFACCION_LABELS, TIPO_SERVICIO_LABELS, isEquipoSwap, ocultaCambioEquipoEnPdf, type ConformidadRecord, type Firma, type Foto, type TipoServicio } from './types.js';
+import { ACCION_ELEMENTO_LABELS, FOTO_ELEMENTO_INTERVENIDO_PREFIX, UNIDAD_NO_REVISABLE_LABELS, accionConDispositivos, checklistOmitidoPara, detalleElementoTexto, dispositivosAccionTexto, MOTIVO_INTERVENCION_LABELS, SATISFACCION_LABELS, TIPO_SERVICIO_LABELS, isEquipoSwap, ocultaCambioEquipoEnPdf, type ConformidadRecord, type Firma, type Foto, type TipoServicio } from './types.js';
 
 // The fields buildPrintHtml actually reads — deliberately narrower than the
 // full ConformidadRecord so both the mobile app's local record and the
@@ -42,6 +42,8 @@ export type PrintableConformidad = Pick<
   | 'elementosIntervenidosDetalle'
   | 'dispositivosAccion'
   | 'unidadNoRevisable'
+  | 'equipoNoEncontrado'
+  | 'verificacionEquipo'
   | 'cambioEquipoRazon'
   | 'instalaSensorModulo'
   | 'cambioEquipoTemporal'
@@ -85,6 +87,8 @@ function siNoBadge(value: ChecklistValue): string {
 }
 
 function checklistTable(record: PrintableConformidad, soloPre = false): string {
+  // Desinstalación con "No se encontró el equipo": el checklist sale sin tildar (y sin detalles); el motivo va en la tarjeta "Equipo no encontrado".
+  const sinRevisar = !!record.equipoNoEncontrado;
   let rows = '';
   for (const item of checklistItemsFor(record.tipoUnidad)) {
     if (item.group) {
@@ -92,11 +96,11 @@ function checklistTable(record: PrintableConformidad, soloPre = false): string {
     }
     if (item.hiddenInPdf) continue;
     const indented = item.key.startsWith('item6_');
-    const pre = record.pre.checklist[item.key] ?? null;
-    const post = record.post.checklist[item.key] ?? null;
+    const pre = sinRevisar ? null : (record.pre.checklist[item.key] ?? null);
+    const post = sinRevisar ? null : (record.post.checklist[item.key] ?? null);
     // Any item with requiresDetailWhen (item6_falla, item7, item8 today) may
     // carry a detail — not just the falla, unlike before.
-    const detailField = item.detailHiddenInPdf ? undefined : DETAIL_FIELD_BY_KEY[item.key];
+    const detailField = item.detailHiddenInPdf || sinRevisar ? undefined : DETAIL_FIELD_BY_KEY[item.key];
     const preDetalle = detailField ? record.pre[detailField] : undefined;
     const postDetalle = detailField ? record.post[detailField] : undefined;
     rows += `<tr>
@@ -122,7 +126,7 @@ function checklistNoRealizado(record: PrintableConformidad): string {
   if (!u?.motivo) return '';
   return `<div style="border: 1.5px solid #b45309; background: #fffbeb; border-radius: 6px; padding: 10px 14px; margin: 6px 0 4px;">
     <div style="font-weight: 800; color: #92400e; margin-bottom: 3px;">Checklist no realizado</div>
-    <div>La unidad no está en condiciones de ser revisada: <strong>${esc(UNIDAD_NO_REVISABLE_LABELS[u.motivo])}</strong>.</div>
+    <div>${u.motivo === 'sin_bateria' ? 'La revisión no se pudo hacer porque la unidad no tiene batería.' : u.motivo === 'en_reparacion' ? 'La revisión no se pudo hacer porque la unidad está en reparación.' : u.motivo === 'otro' ? 'La revisión no se pudo hacer.' : `La unidad no está en condiciones de ser revisada: <strong>${esc(UNIDAD_NO_REVISABLE_LABELS[u.motivo])}</strong>.`}</div>
     ${u.detalle?.trim() ? `<div style="margin-top: 3px;">${esc(u.detalle.trim())}</div>` : ''}
   </div>`;
 }
@@ -220,7 +224,18 @@ function equipoGrid(record: PrintableConformidad): string {
       )
     : '';
 
+  // Desinstalación en la que el equipo no se encontró: queda asentado para que no parezca un dato que se olvidó cargar.
+  const noEncontradoCard = record.equipoNoEncontrado
+    ? equipCard(
+        'Equipo no encontrado',
+        '<tr><td class="k">Situación</td><td class="v">El cliente avisó que ya habían desinstalado el equipo, pero no se encuentra o se extravió.</td></tr>',
+        // El detalle que escribe el técnico es de uso interno (panel y Excel): al cliente solo se le muestra el texto genérico.
+        'equip-card-wide',
+      )
+    : '';
+
   const cards = [
+    noEncontradoCard,
     intervenidosCard,
     equipCard(datosEquipoTitle, fieldRows(equipo, datosEquipoFields, tipoServicio), "equip-card-wide"),
     equipCard('Sensores', fieldRows(equipo, byTitle['Sensores'].fields, tipoServicio)),
@@ -239,7 +254,10 @@ function equipoGrid(record: PrintableConformidad): string {
     retiradosCard,
     equipCard(
       controlTitle,
-      fieldRows(equipo, byTitle['Control de instalación'].fields, tipoServicio) + checkRows(equipo, EQUIP_CHECK_FIELDS),
+      fieldRows(equipo, byTitle['Control de instalación'].fields, tipoServicio) +
+      (record.verificacionEquipo?.sinBateria
+        ? '<tr><td class="k">Prueba del equipo</td><td class="v">No se pudo probar: la unidad no tiene batería</td></tr>'
+        : checkRows(equipo, EQUIP_CHECK_FIELDS)),
     ),
   ];
   return `<div class="equip-grid">${cards.join('')}</div>`;
@@ -541,7 +559,7 @@ export async function buildPrintHtml(
 
   <div class="keep-together">
     <div class="section-banner">${record.tipoUnidad === 'otro_equipo' ? 'Revisión general del equipo antes de comenzar' : `Revisión general del vehículo antes de comenzar la ${mode === 'retiro' ? 'desinstalación' : 'instalación'}`}</div>
-    ${mode === 'retiro' && checklistOmitido(record) ? checklistNoRealizado(record) : checklistTable(record, soloPre)}
+    ${checklistOmitidoPara(record, mode === 'retiro') ? checklistNoRealizado(record) : checklistTable(record, soloPre)}
   </div>
 
   ${soloPre ? '' : `<div class="keep-together">

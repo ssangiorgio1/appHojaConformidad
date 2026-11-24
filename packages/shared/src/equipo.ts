@@ -39,9 +39,15 @@ export const EQUIP_GROUPS = [
       { key: 'trabaRobustaConexion', label: 'Dónde se conecta', dependsOn: 'trabaRobusta', conexion: true, opcional: true },
       { key: 'medComb', label: 'Varilla de combustible', checkbox: true },
       { key: 'medCombCantidad', label: 'Cantidad', dependsOn: 'medComb', cantidad: true },
+      // `enFoto`: se piden junto a la galería de fotos del ítem (paso "Ubicación y sujeción" del POST), no en este paso. Obligatorios.
+      { key: 'medCombSujecion', label: 'Cómo quedó instalada la varilla', dependsOn: 'medComb', enFoto: true },
+      { key: 'medCombUbicacion', label: 'Dónde quedó instalada la varilla', dependsOn: 'medComb', enFoto: true },
       // Uno por unidad (sin cantidad). El número que trae el anillo se escribe a mano; la foto va en "Ubicación y sujeción".
       { key: 'anilloCombustible', label: 'Anillo de combustible', checkbox: true },
       { key: 'anilloCombustibleNumero', label: 'N° del anillo de combustible', dependsOn: 'anilloCombustible' },
+      // Cómo quedó sujeto y dónde (texto libre, obligatorio): se piden junto a las fotos del anillo (`enFoto`).
+      { key: 'anilloCombustibleSujecion', label: 'Cómo quedó sujeto el anillo (tornillos, pegamento, otro)', dependsOn: 'anilloCombustible', enFoto: true },
+      { key: 'anilloCombustibleUbicacion', label: 'Dónde quedó instalado el anillo', dependsOn: 'anilloCombustible', enFoto: true },
       { key: 'anilloCombustibleConexion', label: 'Dónde se conecta', dependsOn: 'anilloCombustible', conexion: true, opcional: true },
       { key: 'desAcopSemi', label: 'Desacople / semi', checkbox: true },
       { key: 'desAcopSemiConexion', label: 'Dónde se conecta', dependsOn: 'desAcopSemi', conexion: true, opcional: true },
@@ -192,6 +198,8 @@ export function missingRequiredEquipoLabels(equipo: Equipo): string[] {
       // A field with `dependsOn` becomes required as soon as the field it
       // depends on is checked — no point letting the técnico move on with
       // the checkbox ticked but no detail describing what it is.
+      // `enFoto`: se piden (y se validan) junto a las fotos del ítem, en el paso de ubicación del POST.
+      if ('enFoto' in f && f.enFoto) continue;
       // `opcional`: depende de una casilla pero no es obligatorio (ej. dónde se conecta un sensor).
       const isRequired =
         ('required' in f && f.required) ||

@@ -131,10 +131,11 @@ const actualizacionSobreSchema = z.enum(['equipo', 'pantalla']).nullable();
 const elementosIntervenidosSchema = z.record(z.string().max(60), z.enum(['reemplazado', 'reparado']));
 const unidadNoRevisableSchema = z
   .object({
-    motivo: z.enum(['destruccion_total', 'chocada', 'incendiada']).nullable(),
+    motivo: z.enum(['destruccion_total', 'chocada', 'incendiada', 'sin_bateria', 'en_reparacion', 'otro']).nullable(),
     detalle: z.string().max(1000),
   })
   .nullable();
+const equipoNoEncontradoSchema = z.object({ detalle: z.string().max(1000) }).nullable();
 const dispositivosAccionSchema = z
   .object({
     equipo: z.string().max(100),
@@ -154,7 +155,7 @@ const elementosIntervenidosDetalleSchema = z.record(
     conexion: z.string().max(60).optional(),
   }),
 );
-const cambioEquipoRazonSchema = z.enum(['equipo_danado', 'pantalla_danada', 'actualizacion_4g', 'orden_interna', 'otro']).nullable();
+const cambioEquipoRazonSchema = z.enum(['equipo_danado', 'pantalla_danada', 'pantalla_a_gps', 'gps_a_pantalla', 'actualizacion_4g', 'orden_interna', 'otro']).nullable();
 
 // Ver nota en models/Conformidad.ts — solo aplica al esquema nuevo de 2 hojas
 // vinculadas para cambio_equipo. `parejaId` es opcional: si el técnico de
@@ -227,6 +228,7 @@ export const createConformidadSchema = topLevelSchema
     elementosIntervenidosDetalle: elementosIntervenidosDetalleSchema.optional(),
     dispositivosAccion: dispositivosAccionSchema.optional(),
     unidadNoRevisable: unidadNoRevisableSchema.optional(),
+    equipoNoEncontrado: equipoNoEncontradoSchema.optional(),
     ubicacionEquipo: z.string().max(1000).optional(),
     cambioEquipoRazon: cambioEquipoRazonSchema.optional(),
     cambioEquipoRazonDetalle: z.string().optional(),
@@ -240,6 +242,8 @@ const verificacionEquipoSchema = z.object({
   problemas: z.array(z.string().max(300)).max(20),
   avanzoBajoResponsabilidad: z.boolean(),
   intentos: z.number().int().min(0).max(100).optional(),
+  // La unidad no tiene batería: el equipo no se pudo probar (no cuenta como "bajo responsabilidad").
+  sinBateria: z.boolean().optional(),
   at: z.string().datetime(),
 });
 
@@ -271,6 +275,7 @@ export const patchConformidadSchema = topLevelSchema.partial().extend({
   elementosIntervenidosDetalle: elementosIntervenidosDetalleSchema.optional(),
   dispositivosAccion: dispositivosAccionSchema.optional(),
   unidadNoRevisable: unidadNoRevisableSchema.optional(),
+    equipoNoEncontrado: equipoNoEncontradoSchema.optional(),
   ubicacionEquipo: z.string().max(1000).optional(),
   cambioEquipoRazon: cambioEquipoRazonSchema.optional(),
   cambioEquipoRazonDetalle: z.string().optional(),

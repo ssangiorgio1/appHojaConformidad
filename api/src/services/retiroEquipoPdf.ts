@@ -7,6 +7,8 @@ export interface RetiroEquipoPdfData {
   ticketNumero: number | null;
   tecnicoNombre: string;
   modalidad: 'entrega' | 'deja_para_retirar';
+  // El cliente avisó que ya lo había desinstalado, pero no lo encuentra o lo extravió: no se recibió ningún equipo.
+  equipoExtraviado?: boolean;
   fechaHora: Date;
   equipo: { numero?: string | null; imei?: string | null; estado?: string | null };
   equiposExtra?: Array<{ numero?: string | null; imei?: string | null }> | null;
@@ -28,8 +30,9 @@ function fila(etiqueta: string, valor: string | null | undefined): string {
 }
 
 export function buildRetiroEquipoHtml(data: RetiroEquipoPdfData, logoDataUri?: string): string {
-  const resumen =
-    data.modalidad === 'entrega'
+  const resumen = data.equipoExtraviado
+    ? 'El cliente había avisado que ya desinstaló el equipo, pero al retirarlo no lo encuentra o lo extravió. No se recibió ningún equipo. No se intervino la unidad.'
+    : data.modalidad === 'entrega'
       ? 'El cliente entregó el equipo en mano al técnico. No se intervino la unidad.'
       : 'El técnico dejó el equipo entregado. No se intervino la unidad.';
   const recibidos = data.adicionales.filter((a) => a.recibido);
@@ -71,7 +74,7 @@ export function buildRetiroEquipoHtml(data: RetiroEquipoPdfData, logoDataUri?: s
   <div>${esc(data.clienteNombre)}${data.ticketNumero ? ` · Ticket #${esc(data.ticketNumero)}` : ''}</div>
   <div class="resumen">${esc(resumen)}</div>
   <table>
-    <tr><td>Modalidad</td><td>${data.modalidad === 'entrega' ? 'El cliente lo entrega' : 'El técnico lo deja entregado'}</td></tr>
+    <tr><td>Modalidad</td><td>${data.equipoExtraviado ? 'Equipo extraviado: el cliente no lo encuentra' : data.modalidad === 'entrega' ? 'El cliente lo entrega' : 'El técnico lo deja entregado'}</td></tr>
     ${fila('Equipo N°', data.equipo.numero)}
     ${fila('IMEI', data.equipo.imei)}
     ${(data.equiposExtra ?? [])
