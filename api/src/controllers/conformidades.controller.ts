@@ -21,6 +21,7 @@ import { cerrarVisitaLoteSiTodoResuelto } from '../services/loteVisita.service.j
 import { procesarDerivacion } from '../services/derivacion.service.js';
 import { buildConformidadPdfBuffer as renderConformidadPdf, buildCambioCompletoPdfBuffer } from '../services/pdf.service.js';
 import { EQUIP_ITEM_PHOTO_LABEL, type PrintableConformidad } from '@wara/shared';
+import { vinculoDeHojaDestino } from '../services/cambioUnidadVinculo.service.js';
 import {
   isSubtaskAssignedToTechnician,
   isTaskAssignedToTechnician,
@@ -669,7 +670,9 @@ export const getConformidadById = asyncHandler(async (req: Request, res: Respons
   const record = await ConformidadModel.findOne({ _id: req.params.id, deletedAt: null });
   if (!record) throw new HttpError(404, 'Conformidad not found');
   await assertOwnedByRequester(req, record);
-  res.json(record);
+  // Destino de un cambio de unidad con el equipo entregado por el cliente: se suma el acta de la unidad vieja y el último reporte de esta unidad.
+  const vinculo = await vinculoDeHojaDestino(record.toObject());
+  res.json(vinculo ? { ...record.toJSON(), ...vinculo } : record);
 });
 
 // Handoff de cambio_equipo: el técnico al que Odoo le acaba de asignar una

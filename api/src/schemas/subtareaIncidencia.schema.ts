@@ -69,7 +69,7 @@ export const listSubtareaIncidenciasQuerySchema = z.object({
   estado: z
     .string()
     .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
-    .pipe(z.array(z.enum(['pendiente_reprogramar', 'propuesta_pendiente', 'rechazada', 'reprogramada'])).min(1))
+    .pipe(z.array(z.enum(['pendiente_reprogramar', 'propuesta_pendiente', 'rechazada', 'reprogramada', 'cancelada'])).min(1))
     .optional(),
   fecha: fechaField.optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -87,16 +87,20 @@ export const resolveSubtareaIncidenciaSchema = z
   .object({
     // 'rechazada' solo vale para una propuesta del técnico (ver resolveSubtareaIncidencia) y exige motivo.
     // 'reprogramada' sobre una propuesta sin start/end acepta la hora propuesta; con start/end la cambia.
-    estado: z.enum(['reprogramada', 'rechazada']),
+    // 'cancelada': se da por terminada sin fecha nueva y exige la causa (motivoCancelacion); tampoco toca Odoo.
+    estado: z.enum(['reprogramada', 'rechazada', 'cancelada']),
     // Coordinación corrige el tipo sugerido antes de que salga el PDF (visita fallida vs. llegada tarde).
     tipo: z.enum(['no_encontrada', 'llegada_tarde']).optional(),
     start: z.string().min(1).optional(),
     end: z.string().min(1).optional(),
     technicianId: z.number().int().positive().optional(),
     motivoRechazo: z.string().trim().max(500).optional(),
+    motivoCancelacion: z.string().trim().max(500).optional(),
   })
   .refine((d) => !d.start === !d.end, { message: 'start y end van juntos', path: ['end'] })
   .refine((d) => !d.start || !d.end || d.end > d.start, { message: 'end debe ser posterior a start', path: ['end'] })
   .refine((d) => d.estado !== 'rechazada' || !!d.motivoRechazo, { message: 'El motivo del rechazo es obligatorio', path: ['motivoRechazo'] })
-  .refine((d) => d.estado !== 'rechazada' || !d.start, { message: 'Un rechazo no lleva fecha nueva', path: ['start'] });
+  .refine((d) => d.estado !== 'rechazada' || !d.start, { message: 'Un rechazo no lleva fecha nueva', path: ['start'] })
+  .refine((d) => d.estado !== 'cancelada' || !!d.motivoCancelacion, { message: 'La causa de la cancelación es obligatoria', path: ['motivoCancelacion'] })
+  .refine((d) => d.estado !== 'cancelada' || !d.start, { message: 'Una cancelación no lleva fecha nueva', path: ['start'] });
 export type ResolveSubtareaIncidenciaInput = z.infer<typeof resolveSubtareaIncidenciaSchema>;

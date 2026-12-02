@@ -235,6 +235,41 @@ export interface CambioUnidad {
   desdeRetiro?: { clientId: string; unidad?: string } | null;
 }
 
+// Cambio de unidad con el equipo entregado por el cliente: la unidad vieja tiene un ACTA y la nueva una HOJA. El API arma el resumen de cada lado
+// para verlo en el otro (ver api/src/services/cambioUnidadVinculo.service.ts).
+export interface IncidenciaResumenDoc {
+  tipo: string;
+  estado: string;
+  motivo: string;
+  fecha: string;
+  propuestaInicio: string | null;
+  propuestaFin: string | null;
+  motivoRechazo: string;
+  motivoCancelacion?: string;
+}
+export interface DestinoActaDoc {
+  _id: string;
+  numero: string;
+  codigoActa: string;
+  matricula: string;
+  status: EstadoConformidad;
+  fecha: string;
+  subtareaOdooId: number | null;
+  incidencia: IncidenciaResumenDoc | null;
+}
+export interface ActaOrigenDoc {
+  _id: string;
+  fecha: string;
+  subtareaNombre: string;
+  clienteNombre: string;
+  equipo: { numero: string; imei: string; estado: string };
+  entregoNombre: string;
+  observaciones: string;
+  firmaUrl: string | null;
+  pdfAt: string | null;
+  tareaOdooId: number | null;
+}
+
 // Resultado acotado de GET /conformidades/cambio-equipo/retiros-pendientes —
 // ver api/src/controllers/conformidades.controller.ts's getRetirosPendientes.
 export interface RetiroPendiente {
@@ -281,6 +316,9 @@ export interface VerificacionEquipo {
 }
 
 export interface ConformidadDoc {
+  // Solo el destino de un cambio de unidad con el equipo entregado por el cliente: su acta de origen y el último reporte de esta unidad.
+  actaOrigen?: ActaOrigenDoc | null;
+  incidencia?: IncidenciaResumenDoc | null;
   // Posible duplicado de otra hoja de la misma unidad y día; 'pendiente' frena el envío a Odoo hasta que se libere.
   duplicado?: { de: string; estado: 'pendiente' | 'liberada'; detectadoAt: string; revisadoAt: string | null } | null;
   _id: string;
@@ -459,6 +497,8 @@ export interface RetiroEquipoDoc {
   observaciones?: string;
   // El equipo entregado se instala en otra unidad (cambio de unidad). Dato interno: no figura en el acta ni en Odoo.
   reinstalaEnOtraUnidad?: boolean;
+  // La hoja de la unidad nueva donde se instala ese equipo (solo en el listado de actas, solo si reinstalaEnOtraUnidad).
+  destino?: DestinoActaDoc | null;
   // El cliente avisó que ya había desinstalado el equipo, pero no lo encuentra o lo extravió: no se recibió ningún equipo.
   equipoExtraviado?: boolean;
   firma?: { url?: string; nombreFirmante?: string; motivo?: string; firmedAt?: string } | null;
@@ -570,7 +610,7 @@ export interface ReporteTecnico {
 // técnico no encontró en el lugar (no genera Conformidad, ver
 // ALCANCE_BACKOFFICE.md §14). Coordinación la ve acá para reprogramarla en
 // Odoo y marcarla resuelta.
-export type EstadoSubtareaIncidencia = 'pendiente_reprogramar' | 'propuesta_pendiente' | 'rechazada' | 'reprogramada';
+export type EstadoSubtareaIncidencia = 'pendiente_reprogramar' | 'propuesta_pendiente' | 'rechazada' | 'reprogramada' | 'cancelada';
 
 export interface ListSubtareaIncidenciasQuery {
   // Uno o varios estados separados por coma.
@@ -596,6 +636,8 @@ export interface SubtareaIncidencia {
   propuestaInicio?: string | null;
   propuestaFin?: string | null;
   motivoRechazo?: string;
+  // 'cancelada': coordinación la dio por terminada sin fecha nueva; esta es la causa (quién y cuándo, en resueltaPor / resueltaAt).
+  motivoCancelacion?: string;
   clienteNombre?: string;
   ticketOdooId?: number | null;
   // Si el PDF de reprogramación no pudo adjuntarse al ticket de Odoo (la reprogramación igual quedó hecha).

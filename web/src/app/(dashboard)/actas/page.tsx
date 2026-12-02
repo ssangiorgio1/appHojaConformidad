@@ -13,6 +13,8 @@ import { useApiData } from '@/lib/useApiData';
 import { useAuth } from '@/auth/AuthContext';
 import { formatFechaHora, formatIsoDateTime } from '@/lib/format';
 import { TareaIdLink, TicketIdLink } from '@/components/TicketOdooLink';
+import { ReporteUnidad } from '@/components/ReporteUnidad';
+import Link from 'next/link';
 import type { EstadoEquipoRetiro, ModalidadRetiro, RetiroEquipoDoc } from '@/lib/types';
 
 const PAGE_SIZE = 20;
@@ -26,6 +28,8 @@ const MODALIDAD_TONE: Record<ModalidadRetiro, BadgeTone> = { entrega: 'ok', deja
 
 const ESTADO_EQUIPO_LABEL: Record<EstadoEquipoRetiro, string> = { completo: 'Completo', incompleto: 'Incompleto', danado: 'Dañado' };
 const ESTADO_EQUIPO_TONE: Record<EstadoEquipoRetiro, BadgeTone> = { completo: 'ok', incompleto: 'warn', danado: 'bad' };
+
+const DESTINO_ESTADO: Record<string, string> = { borrador_pre: 'borrador del PRE', pendiente_post: 'PRE hecho, falta el POST', completo: 'completa' };
 
 function nombreTecnico(a: RetiroEquipoDoc): string {
   const t = a.tecnicoId;
@@ -99,7 +103,25 @@ function DetalleActa({ a }: { a: RetiroEquipoDoc }) {
           </Dato>
         )}
         {a.observaciones && <Dato etiqueta={a.equipoExtraviado ? 'Qué pasó (interno, no sale en el PDF)' : 'Observaciones'}>{a.observaciones}</Dato>}
-        {a.reinstalaEnOtraUnidad && <Dato etiqueta="Destino del equipo">Se instala en otra unidad del cliente (cambio de unidad)</Dato>}
+        {a.reinstalaEnOtraUnidad && (
+          <Dato etiqueta="Destino del equipo">
+            {a.destino ? (
+              <div className="flex flex-col gap-1.5">
+                <div>
+                  Se instala en la unidad nueva:{' '}
+                  <Link href={`/conformidades/${a.destino._id}`} className="font-bold text-primary hover:underline">
+                    hoja #{a.destino.numero || a.destino.codigoActa}
+                    {a.destino.matricula ? ` (${a.destino.matricula})` : ''}
+                  </Link>{' '}
+                  <span className="text-muted">· {DESTINO_ESTADO[a.destino.status] ?? a.destino.status}</span>
+                </div>
+                {a.destino.incidencia && <ReporteUnidad i={a.destino.incidencia} />}
+              </div>
+            ) : (
+              <span className="text-muted">Se instala en otra unidad del cliente (cambio de unidad). Todavía no se creó la hoja de la unidad nueva.</span>
+            )}
+          </Dato>
+        )}
         <Dato etiqueta="Tarea de Odoo">
           <TareaIdLink id={a.tareaOdooId} />
           {a.subtareaOdooId ? <span className="text-muted"> · <TareaIdLink id={a.subtareaOdooId} prefijo="unidad " /></span> : null}
@@ -149,6 +171,13 @@ export default function ActasPage() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [pdfEnCurso, setPdfEnCurso] = useState<string | null>(null);
   const [errorPdf, setErrorPdf] = useState<string | null>(null);
+
+  // Desde la hoja de la unidad nueva se llega con ?q=<N° de equipo>: arranca ya filtrado por ese acta.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- toma el filtro de la URL una sola vez, al abrir
+    if (q) setSearch(q);
+  }, []);
 
   // Espera una pausa al tipear antes de pedir al API (no una consulta por tecla).
   useEffect(() => {

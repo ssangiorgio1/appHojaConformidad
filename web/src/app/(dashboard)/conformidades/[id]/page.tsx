@@ -10,6 +10,7 @@ import type { ServiceMode } from '@wara/shared/src/serviceMode';
 import { SATISFACCION_LABELS, TIPO_SERVICIO_LABELS, UNIDAD_NO_REVISABLE_LABELS, checklistOmitido, type ChecklistValue, type SatisfaccionFirma } from '@wara/shared';
 import { Card } from '@/components/ui/Card';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
+import { ReporteUnidad } from '@/components/ReporteUnidad';
 import { IconCamera, IconChevronLeft, IconLock, IconDocument, IconX } from '@/components/ui/Icons';
 import { AltaCheckToggle, canToggleAlta } from '@/components/AltaCheckToggle';
 import { ConformidadResumen, InfoField, LlegadaTardeAviso, VerificacionEquipoAviso, isEquipoFieldVisible } from '@/components/ConformidadResumen';
@@ -660,6 +661,41 @@ function CambioUnidadCard({ c }: { c: ConformidadDoc }) {
           <span className="text-muted">Pendiente de la hoja de la unidad de {otra}.</span>
         )}
       </div>
+      {cu.desdeRetiro && c.actaOrigen && (
+        <div className="mt-1 flex flex-col gap-2 rounded-md border border-line bg-neutral-50 px-3 py-2.5 text-[12.5px]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[11px] font-extrabold uppercase tracking-wide text-muted">Acta de entrega de la unidad vieja</div>
+            <Link
+              href={`/actas?q=${encodeURIComponent(c.actaOrigen.equipo.numero || c.actaOrigen.subtareaNombre)}`}
+              className="text-[12px] font-bold text-primary hover:underline"
+            >
+              Ver el acta completa
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+            <div>
+              <span className="text-muted">Unidad vieja: </span>
+              {c.actaOrigen.subtareaNombre || cu.desdeRetiro.unidad || '—'}
+            </div>
+            <div>
+              <span className="text-muted">Fecha: </span>
+              {c.actaOrigen.fecha}
+            </div>
+            <div>
+              <span className="text-muted">Entregó: </span>
+              {c.actaOrigen.entregoNombre || '—'}
+            </div>
+            <div>
+              <span className="text-muted">Equipo: </span>
+              N° {c.actaOrigen.equipo.numero || '—'}
+              {c.actaOrigen.equipo.imei ? ` · IMEI ${c.actaOrigen.equipo.imei}` : ''}
+              {c.actaOrigen.equipo.estado ? ` · ${c.actaOrigen.equipo.estado}` : ''}
+            </div>
+          </div>
+          {c.actaOrigen.observaciones && <div className="text-muted">{c.actaOrigen.observaciones}</div>}
+        </div>
+      )}
+      {cu.desdeRetiro && c.incidencia && <ReporteUnidad i={c.incidencia} />}
     </Card>
   );
 }

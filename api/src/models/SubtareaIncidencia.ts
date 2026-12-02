@@ -73,7 +73,7 @@ const SubtareaIncidenciaSchema = new Schema(
     // 'rechazada': coordinación no aceptó la propuesta; queda para reprogramar por el camino de siempre.
     estado: {
       type: String,
-      enum: ['pendiente_reprogramar', 'propuesta_pendiente', 'rechazada', 'reprogramada'],
+      enum: ['pendiente_reprogramar', 'propuesta_pendiente', 'rechazada', 'reprogramada', 'cancelada'],
       default: 'pendiente_reprogramar',
       index: true,
     },
@@ -82,6 +82,9 @@ const SubtareaIncidenciaSchema = new Schema(
     propuestaInicio: { type: Date, default: null },
     propuestaFin: { type: Date, default: null },
     motivoRechazo: { type: String, default: '' },
+    // 'cancelada': coordinación da por terminada la visita fallida / reprogramación SIN nueva fecha (ej. el cliente no sabe cuándo va a tener
+    // la unidad y lo que sigue es otro servicio). Queda la causa; no toca Odoo ni genera PDF. Quién y cuándo, en resueltaPor / resueltaAt.
+    motivoCancelacion: { type: String, default: '' },
     resueltaPor: { type: Schema.Types.ObjectId, ref: 'Usuario', default: null },
     resueltaAt: { type: Date, default: null },
     // Nueva fecha y hora a la que se reprogramó la visita (la que se eligió al reprogramar desde el panel);

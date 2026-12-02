@@ -9,6 +9,7 @@ import { formatoFechaHora } from '../services/reprogramacionPdf.js';
 import { cerrarVisitaLoteSiTodoResuelto } from '../services/loteVisita.service.js';
 import { condicionesDeBusqueda } from '../services/retiroEquipoBusqueda.js';
 import { tecnicoIdsDeQuery } from '../services/conformidadesExport.service.js';
+import { destinosDeActas } from '../services/cambioUnidadVinculo.service.js';
 import { notificarEstadoVisita } from '../services/telegram.service.js';
 import { markParentStageHechoIfAllChildrenResolved, markTaskStageHecho, markTaskStateHecho } from '../services/calendarTask.service.js';
 import type { CreateRetiroEquipoInput, ListRetirosEquipoQuery } from '../schemas/retiroEquipo.schema.js';
@@ -151,7 +152,10 @@ export const listRetirosEquipo = asyncHandler(async (req: Request, res: Response
     RetiroEquipoModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(query.pageSize).populate('tecnicoId', 'nombre email'),
     RetiroEquipoModel.countDocuments(filter),
   ]);
-  res.json({ data, page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) });
+  // Cambio de unidad: cada acta cuyo equipo se reinstala en otra unidad trae la hoja de esa unidad (y su último reporte), para seguir el hilo en el panel.
+  const destinos = await destinosDeActas(data.filter((a) => a.reinstalaEnOtraUnidad && a.clientId).map((a) => String(a.clientId)));
+  const conDestino = data.map((a) => ({ ...a.toJSON(), ...(a.reinstalaEnOtraUnidad && a.clientId ? { destino: destinos.get(String(a.clientId)) ?? null } : {}) }));
+  res.json({ data: conDestino, page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) });
 });
 
 // PDF del acta para verla o descargarla desde el panel.

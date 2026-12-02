@@ -343,6 +343,22 @@ export const resolveSubtareaIncidencia = asyncHandler(async (req: Request, res: 
     return;
   }
 
+  // Cancelar: coordinación da por terminada la visita fallida / reprogramación sin fecha nueva (ej. el cliente no sabe cuándo va a tener la
+  // unidad: cuando la tenga será otro servicio). Solo guarda la causa: no mueve nada en Odoo ni genera PDF. Lo decide coordinación o admin.
+  if (body.estado === 'cancelada') {
+    if (!REPROGRAMAR_ROLES.has(req.user!.role)) throw new HttpError(403, 'Tu rol no puede cancelar una reprogramación.');
+    if (incidencia.estado === 'reprogramada' || incidencia.estado === 'cancelada') {
+      throw new HttpError(409, incidencia.estado === 'cancelada' ? 'La incidencia ya está cancelada.' : 'La incidencia ya se reprogramó.');
+    }
+    incidencia.estado = 'cancelada';
+    incidencia.motivoCancelacion = body.motivoCancelacion ?? '';
+    incidencia.resueltaPor = req.user!.usuarioId;
+    incidencia.resueltaAt = new Date();
+    await incidencia.save();
+    res.json(incidencia.toObject());
+    return;
+  }
+
   // Aceptar la propuesta tal cual: sin start/end en el body se usa la hora que propuso el técnico; con
   // start/end coordinación la cambia al aceptar.
   if (!body.start && incidencia.estado === 'propuesta_pendiente' && incidencia.propuestaInicio && incidencia.propuestaFin) {

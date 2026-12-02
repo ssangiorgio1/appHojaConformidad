@@ -9,6 +9,7 @@ import { IconAlertTriangle } from '@/components/ui/Icons';
 import { IncidenciaDestinatariosPanel } from '@/components/IncidenciaDestinatariosPanel';
 import { ReprogramarIncidenciaPanel } from '@/components/ReprogramarIncidenciaPanel';
 import { RechazarPropuestaPanel } from '@/components/RechazarPropuestaPanel';
+import { CancelarIncidenciaPanel } from '@/components/CancelarIncidenciaPanel';
 import { ApiError, listSubtareaIncidencias, resolveSubtareaIncidencia } from '@/lib/api';
 import { useApiData } from '@/lib/useApiData';
 import { useAuth } from '@/auth/AuthContext';
@@ -21,12 +22,14 @@ const TABS: { value: string; label: string }[] = [
   { value: 'propuesta_pendiente', label: 'Propuestas' },
   { value: 'pendiente_reprogramar,rechazada', label: 'Pendientes' },
   { value: 'reprogramada', label: 'Reprogramadas' },
+  { value: 'cancelada', label: 'Canceladas' },
 ];
 
 const VACIO: Record<string, string> = {
   propuesta_pendiente: 'No hay propuestas de reprogramación esperando respuesta.',
   'pendiente_reprogramar,rechazada': 'No hay unidades pendientes de reprogramar.',
   reprogramada: 'Todavía no se reprogramó ninguna.',
+  cancelada: 'No se canceló ninguna reprogramación.',
 };
 
 function fechaHoraAr(iso?: string | null): string {
@@ -48,6 +51,7 @@ export default function IncidenciasPage() {
   const [configurando, setConfigurando] = useState(false);
   const [reprogramando, setReprogramando] = useState<SubtareaIncidencia | null>(null);
   const [rechazando, setRechazando] = useState<SubtareaIncidencia | null>(null);
+  const [cancelando, setCancelando] = useState<SubtareaIncidencia | null>(null);
   const [aceptandoId, setAceptandoId] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const puedeConfigurar = usuario?.role === 'admin' || usuario?.role === 'superadmin';
@@ -106,6 +110,9 @@ export default function IncidenciasPage() {
             {inc.tipo === 'reprogramado_cliente' ? 'El cliente eligió' : 'Propone'}: {fechaHoraAr(inc.propuestaInicio)} a {fechaHoraAr(inc.propuestaFin)}
           </div>
         )}
+        {inc.estado === 'cancelada' && (
+          <div className="text-[12px] font-bold text-muted">Cancelada sin fecha nueva{inc.motivoCancelacion ? `: ${inc.motivoCancelacion}` : ''}</div>
+        )}
         {inc.estado === 'rechazada' && (
           <div className="text-[12px] font-bold text-bad">Propuesta rechazada{inc.motivoRechazo ? `: ${inc.motivoRechazo}` : ''}</div>
         )}
@@ -129,6 +136,9 @@ export default function IncidenciasPage() {
           <Button variant="ghost" className="border border-neutral-300 text-xs" onClick={() => setRechazando(inc)}>
             Rechazar
           </Button>
+          <Button variant="ghost" className="border border-neutral-300 text-xs" onClick={() => setCancelando(inc)}>
+            Cancelar
+          </Button>
         </div>
       );
     }
@@ -139,10 +149,18 @@ export default function IncidenciasPage() {
         </span>
       );
     }
+    if (inc.estado === 'cancelada') {
+      return <span className="text-xs font-bold text-muted">Cancelada{inc.resueltaAt ? ` · el ${formatIsoDateTime(inc.resueltaAt)}` : ''}</span>;
+    }
     return (
-      <Button variant="ghost" className="border border-neutral-300 text-xs" onClick={() => setReprogramando(inc)}>
-        Reprogramar
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="ghost" className="border border-neutral-300 text-xs" onClick={() => setReprogramando(inc)}>
+          Reprogramar
+        </Button>
+        <Button variant="ghost" className="border border-neutral-300 text-xs" onClick={() => setCancelando(inc)}>
+          Cancelar
+        </Button>
+      </div>
     );
   }
 
@@ -168,6 +186,7 @@ export default function IncidenciasPage() {
         <ReprogramarIncidenciaPanel incidencia={reprogramando} onClose={() => setReprogramando(null)} onUpdated={onReprogramada} />
       )}
       {rechazando && <RechazarPropuestaPanel incidencia={rechazando} onClose={() => setRechazando(null)} onUpdated={onReprogramada} />}
+      {cancelando && <CancelarIncidenciaPanel incidencia={cancelando} onClose={() => setCancelando(null)} onUpdated={onReprogramada} />}
 
       <Card small className="flex w-full gap-1 overflow-x-auto p-1 sm:w-fit">
         {TABS.map((tab) => (

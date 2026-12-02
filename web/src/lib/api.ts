@@ -343,6 +343,15 @@ export function rechazarPropuestaIncidencia(idToken: string, id: string, motivoR
   });
 }
 
+// Coordinación da por terminada la visita fallida / reprogramación SIN fecha nueva y deja la causa (ej. el cliente no sabe cuándo va a tener
+// la unidad y lo que sigue es otro servicio). No toca Odoo.
+export function cancelarIncidencia(idToken: string, id: string, motivoCancelacion: string) {
+  return apiFetch<SubtareaIncidencia>(`/api/subtareas/incidencias/${id}`, idToken, {
+    method: 'PATCH',
+    body: { estado: 'cancelada', motivoCancelacion },
+  });
+}
+
 export function listIncidenciaDestinatarios(idToken: string) {
   return apiFetch<{ data: IncidenciaDestinatario[] }>('/api/incidencia-destinatarios', idToken).then((r) => r.data);
 }
