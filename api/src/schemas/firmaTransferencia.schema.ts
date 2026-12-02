@@ -19,7 +19,12 @@ export const createFirmaTransferenciaSchema = z.object({
 const PNG_PREFIX = 'data:image/png;base64,';
 
 // Solo PNG en base64 y de tamaño acotado: la firma se vuelve a mostrar en el panel y en la hoja impresa.
+export const VINCULOS_RECIBE = ['tecnico', 'cliente', 'laboratorio', 'otro'] as const;
+
 export const firmarTransferenciaSchema = z.object({
+  // Solo remitos del depósito: quién firma (no siempre es el técnico) y qué es respecto de WARA.
+  recibeNombre: z.string().trim().min(1).max(120).optional(),
+  recibeVinculo: z.enum(VINCULOS_RECIBE).optional(),
   firma: z
     .string()
     .max(400_000)

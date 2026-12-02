@@ -9,6 +9,7 @@ import { buildReprogramacionHtml, type ReprogramacionPdfData } from './reprogram
 import { buildReprogramacionClienteHtml, type ReprogramacionClienteData } from './reprogramacionClientePdf.js';
 import { buildConstanciaVisitaFallidaHtml, type ConstanciaVisitaFallidaData } from './constanciaVisitaFallidaPdf.js';
 import { buildRetiroEquipoHtml, type RetiroEquipoPdfData } from './retiroEquipoPdf.js';
+import { buildRemitoHtml, type RemitoPdfData } from './remitoPdf.js';
 
 // Se embebe como data URI (no una URL de R2/Odoo) para que el PDF no dependa
 // de que Chromium resuelva una request de red aparte al renderizar — el
@@ -233,6 +234,11 @@ export function buildConstanciaVisitaFallidaPdfBuffer(data: ConstanciaVisitaFall
 // Constancia de reprogramación a pedido del cliente, con su firma (ver reprogramacionClientePdf.ts).
 export function buildReprogramacionClientePdfBuffer(data: ReprogramacionClienteData): Promise<Buffer> {
   return renderPdfBuffer(async () => buildReprogramacionClienteHtml(data, LOGO_DATA_URI));
+}
+
+// Remito del depósito (ver remitoPdf.ts). Sin caché: es de uso interno y se pide poco.
+export function buildRemitoPdfBuffer(data: RemitoPdfData): Promise<Buffer> {
+  return renderPdfBuffer(async () => buildRemitoHtml(data, LOGO_DATA_URI));
 }
 
 // Acta de retiro / entrega de equipo (ver retiroEquipoPdf.ts). Sin caché: se genera una vez por acta.

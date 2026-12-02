@@ -20,6 +20,12 @@ export const equipoIdParamsSchema = z.object({
   equipoId: z.coerce.number().int().positive(),
 });
 
+export const validarUnidadQuerySchema = z.object({
+  // Sin mínimo real: una hoja de prueba con patente de 1 carácter no tiene que hacer fallar la validación en silencio.
+  matricula: z.string().trim().min(1).max(40),
+  modo: z.enum(['mismo_equipo', 'equipo_nuevo']).default('mismo_equipo'),
+});
+
 export const estadoEquipoQuerySchema = z.object({
   // `forzar=1` saltea el cache de 30s (botón "Actualizar" de la pantalla).
   forzar: z

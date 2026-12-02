@@ -39,6 +39,7 @@ export function motivosDeBloqueo(cfg: {
   EN_RENDER?: boolean;
   NODE_ENV?: string;
   PERMITIR_BASE_REAL?: string;
+  ODOO_SOLO_LECTURA?: string;
 }): string[] {
   const motivos: string[] = [];
   const mongoLocal = hostDeMongo(cfg.MONGODB_URI) !== null;
@@ -52,8 +53,11 @@ export function motivosDeBloqueo(cfg: {
     );
   }
   if (enPruebas) {
-    if (!esOdooDeDesarrollo(cfg.ODOO_URL)) {
-      motivos.push('ODOO_URL no es una instancia de desarrollo (*.dev.odoo.com): en pruebas no se escribe en el Odoo de producción.');
+    // El Odoo de producción solo se admite en pruebas si la API está en solo lectura (ODOO_SOLO_LECTURA=1, ver config/odoo.ts).
+    if (!esOdooDeDesarrollo(cfg.ODOO_URL) && cfg.ODOO_SOLO_LECTURA !== '1') {
+      motivos.push(
+        'ODOO_URL no es una instancia de desarrollo (*.dev.odoo.com): en pruebas no se escribe en el Odoo de producción (para leerlo, ODOO_SOLO_LECTURA=1).',
+      );
     }
   }
   return motivos;

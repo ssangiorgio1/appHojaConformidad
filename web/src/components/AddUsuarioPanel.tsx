@@ -15,6 +15,7 @@ const ROLE_OPTIONS: { value: UsuarioRole; label: string }[] = [
   { value: 'tecnico', label: 'Técnico' },
   { value: 'coordinacion', label: 'Coordinación' },
   { value: 'mesa_ayuda', label: 'Mesa de ayuda' },
+  { value: 'inventario', label: 'Inventario' },
   { value: 'admin', label: 'Admin' },
   { value: 'superadmin', label: 'Superadmin' },
 ];

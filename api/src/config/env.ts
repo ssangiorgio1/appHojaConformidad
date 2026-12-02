@@ -41,6 +41,15 @@ const envSchema = z.object({
   VISIONBLO_API_TOKEN: z.string().optional(),
   VISIONBLO_API_URL: z.string().url().default('http://apps4.visionblo.com:8001'),
 
+  // '1' = la API solo LEE de Odoo: cualquier método que no sea de lectura (create, write, message_post, unlink...) falla antes de
+  // salir hacia Odoo (config/odoo.ts). Sirve para apuntar una API local al Odoo de producción sin riesgo de escribir. En modo
+  // pruebas, además, es lo que permite usar el Odoo de producción (ver config/entornoPruebas.ts). Nunca va en el servidor real.
+  ODOO_SOLO_LECTURA: z.enum(['0', '1']).optional(),
+
+  // Cada cuántos minutos la API actualiza sola la copia de la flota (patente → equipo) mientras la cookie de bo3 siga viva. 0 o sin
+  // definir = apagado (la flota se actualiza solo con el botón del panel). Mínimo 15. Ver services/flotaAuto.service.ts.
+  FLOTA_REFRESCO_AUTO_MINUTOS: z.coerce.number().int().min(0).default(0),
+
   // Firma de los crons de QStash (routes/internal.routes.ts). Opcionales: sin ellas, /api/internal responde 503.
   QSTASH_CURRENT_SIGNING_KEY: z.string().optional(),
   QSTASH_NEXT_SIGNING_KEY: z.string().optional(),
@@ -99,4 +108,5 @@ export const env = {
   ROUTING_URL: parsed.data.ROUTING_URL?.replace(/\/+$/, ''),
   VISIONBLO_API_URL: parsed.data.VISIONBLO_API_URL.replace(/\/+$/, ''),
   CONSTANCIA_AL_REPORTAR: parsed.data.CONSTANCIA_AL_REPORTAR === '1',
+  ODOO_SOLO_LECTURA: parsed.data.ODOO_SOLO_LECTURA === '1',
 };

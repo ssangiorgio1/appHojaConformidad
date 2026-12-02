@@ -1,5 +1,5 @@
 import { VisionbloError, visionbloPostJson } from '../config/visionblo.js';
-import { ultimoReporteApi, visionbloApiConfigurada, type EventoApi, type UltimoReporteApi } from '../config/visionbloApi.js';
+import { equipoIdApi, ultimoReporteApi, visionbloApiConfigurada, type EventoApi, type UltimoReporteApi } from '../config/visionbloApi.js';
 import { FlotaUnidadModel } from '../models/FlotaUnidad.js';
 import { matriculaRegex } from './historialUnidad.service.js';
 
@@ -118,13 +118,48 @@ export async function buscarEquipos(texto: string): Promise<EquipoCoincidencia[]
   }
   // equipo/buscar: primero el texto tal cual (IMEI, serie, N° de equipo, nombre); si no devuelve nada y el texto traía una
   // patente, se reintenta con la patente sola, que es lo que VisionBLO sí indexa.
-  for (const consulta of [texto, ...patentes]) {
-    const res = await visionbloPostJson<Record<string, string>>('equipo/buscar', { texto: consulta });
-    const coincidencias = Object.entries(res)
-      .filter(([, descripcion]) => !esOtraPatente(consulta, descripcion))
-      .slice(0, MAX_COINCIDENCIAS)
-      .map(([id, descripcion]) => ({ equipoId: Number(id), descripcion }));
-    if (coincidencias.length > 0) return coincidencias;
+  try {
+    for (const consulta of [texto, ...patentes]) {
+      const res = await visionbloPostJson<Record<string, string>>('equipo/buscar', { texto: consulta });
+      const coincidencias = Object.entries(res)
+        .filter(([, descripcion]) => !esOtraPatente(consulta, descripcion))
+        .slice(0, MAX_COINCIDENCIAS)
+        .map(([id, descripcion]) => ({ equipoId: Number(id), descripcion }));
+      if (coincidencias.length > 0) return coincidencias;
+    }
+    return [];
+  } catch (err) {
+    // bo3 no responde (sesión vencida, caído...): si la API de preinstalación está configurada se intenta resolver el N° de equipo
+    // o el IMEI exactos con ella. Un texto parcial no se puede resolver sin bo3.
+    if (!(err instanceof VisionbloError) || !visionbloApiConfigurada()) throw err;
+    console.warn('VISIONBLO_BUSCAR_FAILED', err.message);
+    const porApi = await buscarPorApi(texto);
+    if (porApi.length > 0) return porApi;
+    if (err.code === 'SESSION_EXPIRED') {
+      throw new VisionbloError(
+        err.code,
+        'La búsqueda por texto no está disponible en este momento. Escribí el N° de equipo completo o escaneá el QR del equipo.',
+      );
+    }
+    throw err;
+  }
+}
+
+// Respaldo de la búsqueda cuando bo3 no responde: get_equipo_id de la API de preinstalación, por coincidencia exacta. El N° de equipo
+// es la serie de VisionBLO; un IMEI son 15 dígitos. Cualquier falla de la API (más de un equipo, timeout) se trata como "no encontrado".
+async function buscarPorApi(texto: string): Promise<EquipoCoincidencia[]> {
+  const t = texto.trim();
+  if (!t) return [];
+  const candidatos: { imei?: string; serie?: string }[] = [];
+  if (/^\d{15}$/.test(t)) candidatos.push({ imei: t });
+  if (/^[A-Za-z0-9-]{3,30}$/.test(t)) candidatos.push({ serie: t });
+  for (const datos of candidatos) {
+    try {
+      const id = await equipoIdApi(datos);
+      if (id !== null) return [{ equipoId: id, descripcion: datos.imei ? `IMEI ${t}` : `N° de equipo ${t}` }];
+    } catch (err) {
+      console.warn('VISIONBLO_API_EQUIPO_ID_FAILED', err instanceof Error ? err.message : err);
+    }
   }
   return [];
 }

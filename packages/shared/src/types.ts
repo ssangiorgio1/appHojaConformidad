@@ -29,6 +29,7 @@ export const TIPO_SERVICIO_LABELS: Record<TipoServicio, string> = {
 // equipo, que figuran como instalados.
 export type MotivoIntervencion =
   | 'cambio_equipo'
+  | 'reparacion_equipo'
   | 'reinicio_manual'
   | 'actualizacion_firmware'
   | 'revisar_ramales'
@@ -37,6 +38,9 @@ export type MotivoIntervencion =
 
 export const MOTIVO_INTERVENCION_LABELS: Record<MotivoIntervencion, string> = {
   cambio_equipo: 'Cambio de equipo',
+  // El equipo ya no está en la unidad: el cliente lo sacó y lo dejó para que el técnico lo pruebe y lo repare. Si no se puede
+  // reparar, se hace un cambio de equipo normal.
+  reparacion_equipo: 'Reparación de equipo',
   reinicio_manual: 'Reinicio / reconfiguración del equipo',
   actualizacion_firmware: 'Actualización de firmware / software',
   revisar_ramales: 'Reparación de cableado / alimentación',
@@ -46,6 +50,7 @@ export const MOTIVO_INTERVENCION_LABELS: Record<MotivoIntervencion, string> = {
 
 export const MOTIVO_INTERVENCION_OPTIONS: MotivoIntervencion[] = [
   'cambio_equipo',
+  'reparacion_equipo',
   'reinicio_manual',
   'actualizacion_firmware',
   // 'revisar_ramales' (cableado / alimentación) ya no se ofrece: se superponía con sensor / módulo; un cable arreglado se
@@ -69,18 +74,18 @@ export const UNIDAD_NO_REVISABLE_LABELS: Record<UnidadNoRevisableMotivo, string>
   otro: 'Otro',
 };
 
+// OBSOLETO: lo reemplazó `extravioEquipo` en ConformidadRecord. Se deja el tipo porque el panel ya publicado todavía lo importa (si se quita, su
+// build falla); se puede borrar cuando el panel se actualice.
+export interface EquipoNoEncontrado {
+  detalle: string;
+}
+
 export interface UnidadNoRevisable {
   motivo: UnidadNoRevisableMotivo | null;
   detalle: string;
 }
 
 // true si el técnico marcó que la unidad no se puede revisar (ya eligió el motivo).
-// Desinstalación: el cliente avisó que ya habían desinstalado el equipo, pero el técnico llegó y no lo encuentra (el cliente lo perdió o
-// no sabe dónde está). Queda asentado con el detalle; no se exigen los datos ni las fotos del equipo retirado.
-export interface EquipoNoEncontrado {
-  detalle: string;
-}
-
 export function checklistOmitido(r: { unidadNoRevisable?: UnidadNoRevisable | null }): boolean {
   return !!r.unidadNoRevisable?.motivo;
 }
@@ -319,6 +324,13 @@ export const MOTIVO_CLIENTE_AUSENTE_OPTIONS = [
 ] as const;
 
 export interface Firma {
+  // La firma la hizo el cliente en su propio celular, con un link que le mandó el técnico.
+  remota?: { via: 'link' };
+  // Se pidió la firma por link y todavía no llegó (la hoja se cierra igual) / el link venció sin que el cliente firme.
+  linkEnEspera?: boolean;
+  linkVencido?: { venceAt: string };
+  // Solo en el celular del técnico: ya mandó un link de firma y todavía no firmaron (token, dirección y cuándo vence).
+  linkPendiente?: { token: string; url: string; venceAt: string };
   dataUrl?: string;
   url?: string;
   key?: string;
@@ -479,8 +491,9 @@ export interface ConformidadRecord {
   actualizacionNumero?: string;
   // Solo desinstalación: la unidad no se puede revisar y se saltea el checklist (ver UnidadNoRevisable).
   unidadNoRevisable?: UnidadNoRevisable | null;
-  // Solo desinstalación: el equipo no se encontró (ver EquipoNoEncontrado).
-  equipoNoEncontrado?: EquipoNoEncontrado | null;
+  // El técnico fue a intervenir el equipo (desinstalar, cambiar de unidad, intervenir) y no lo encontró: se saltean PRE y POST y la hoja
+  // es un acta (se cierra como 'completo' desde el PRE). `detalle` = qué pasó, obligatorio, sale en el acta.
+  extravioEquipo?: { detalle: string; equipo?: { modelo: string; imei: string } } | null;
   // Solo lo que usa el PDF: la unidad no tiene batería, el equipo no se pudo probar (el registro completo vive en la PWA, API y panel).
   verificacionEquipo?: { sinBateria?: boolean } | null;
   // Solo 'reinicio_manual' y 'actualizacion_firmware': qué se reinició / actualizó y su N° de serie (ver DispositivoAccion).

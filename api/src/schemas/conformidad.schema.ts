@@ -40,6 +40,9 @@ const firmaSchema = z
     dniFirmante: z.string().regex(/^\d*$/, 'dniFirmante must contain digits only').optional(),
     cargoFirmante: z.string().optional(),
     clienteAusente: z.boolean().optional(),
+    remota: z.object({ via: z.literal('link') }).optional(),
+    linkEnEspera: z.boolean().optional(),
+    linkVencido: z.object({ venceAt: z.coerce.date() }).optional(),
   })
   .nullable();
 
@@ -125,7 +128,7 @@ const tipoServicioSchema = z.enum(['instalacion', 'desinstalacion', 'reparacion'
 
 // Ver nota en models/Conformidad.ts — solo aplican a tipoServicio 'reparacion'.
 const motivoIntervencionSchema = z
-  .enum(['cambio_equipo', 'reinicio_manual', 'actualizacion_firmware', 'revisar_ramales', 'cambio_sensor_modulo', 'otro'])
+  .enum(['cambio_equipo', 'reparacion_equipo', 'reinicio_manual', 'actualizacion_firmware', 'revisar_ramales', 'cambio_sensor_modulo', 'otro'])
   .nullable();
 const actualizacionSobreSchema = z.enum(['equipo', 'pantalla']).nullable();
 const elementosIntervenidosSchema = z.record(z.string().max(60), z.enum(['reemplazado', 'reparado']));
@@ -135,7 +138,9 @@ const unidadNoRevisableSchema = z
     detalle: z.string().max(1000),
   })
   .nullable();
-const equipoNoEncontradoSchema = z.object({ detalle: z.string().max(1000) }).nullable();
+const extravioEquipoSchema = z
+  .object({ detalle: z.string().max(1000), equipo: z.object({ modelo: z.string().max(100), imei: z.string().max(100) }).optional() })
+  .nullable();
 const dispositivosAccionSchema = z
   .object({
     equipo: z.string().max(100),
@@ -228,7 +233,7 @@ export const createConformidadSchema = topLevelSchema
     elementosIntervenidosDetalle: elementosIntervenidosDetalleSchema.optional(),
     dispositivosAccion: dispositivosAccionSchema.optional(),
     unidadNoRevisable: unidadNoRevisableSchema.optional(),
-    equipoNoEncontrado: equipoNoEncontradoSchema.optional(),
+  extravioEquipo: extravioEquipoSchema.optional(),
     ubicacionEquipo: z.string().max(1000).optional(),
     cambioEquipoRazon: cambioEquipoRazonSchema.optional(),
     cambioEquipoRazonDetalle: z.string().optional(),
@@ -262,6 +267,14 @@ export const patchConformidadSchema = topLevelSchema.partial().extend({
   noInstalados: noInstaladosSchema.optional(),
   derivacion: derivacionSchema.nullable().optional(),
   verificacionEquipo: verificacionEquipoSchema.optional(),
+  validacionUnidad: z
+    .object({
+      estado: z.enum(['coincide', 'no_coincide', 'sin_unidad']),
+      detalle: z.string().max(400),
+      at: z.string().datetime(),
+    })
+    .nullable()
+    .optional(),
   pre: phaseInputSchema.optional(),
   post: phaseInputSchema.optional(),
   equipo: equipoSchema.optional(),
@@ -275,7 +288,7 @@ export const patchConformidadSchema = topLevelSchema.partial().extend({
   elementosIntervenidosDetalle: elementosIntervenidosDetalleSchema.optional(),
   dispositivosAccion: dispositivosAccionSchema.optional(),
   unidadNoRevisable: unidadNoRevisableSchema.optional(),
-    equipoNoEncontrado: equipoNoEncontradoSchema.optional(),
+  extravioEquipo: extravioEquipoSchema.optional(),
   ubicacionEquipo: z.string().max(1000).optional(),
   cambioEquipoRazon: cambioEquipoRazonSchema.optional(),
   cambioEquipoRazonDetalle: z.string().optional(),
@@ -320,6 +333,8 @@ export const listConformidadesQuerySchema = z.object({
   // Verificación del equipo en el paso de control: 'bajo_responsabilidad' = el técnico avanzó igual con el
   // equipo sin confirmar (ver verificacionEquipo en el modelo).
   verificacionEquipo: z.enum(['verificado', 'con_problemas', 'sin_verificar', 'bajo_responsabilidad']).optional(),
+  // 'no_coincide' = el equipo cargado no es el que bo3 tiene en la unidad (ver validacionUnidad en el modelo).
+  validacionUnidad: z.enum(['coincide', 'no_coincide', 'sin_unidad']).optional(),
 });
 
 // Los mismos filtros del listado, sin paginar: la exportación a Excel trae todo lo que el listado muestra (ver exportConformidades).

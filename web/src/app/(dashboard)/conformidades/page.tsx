@@ -89,6 +89,17 @@ const VERIFICACION_LABEL: Record<FiltroVerificacion, string> = {
 
 // Etiqueta chica en el listado: el técnico cerró el control con el equipo sin confirmar.
 function BajoResponsabilidadBadge({ c }: { c: ConformidadDoc }) {
+  if (c.validacionUnidad?.estado === 'no_coincide') {
+    return (
+      <span
+        title={c.validacionUnidad.detalle}
+        className="mt-1 inline-flex items-center gap-1 rounded-full bg-danger-50 px-2 py-0.5 text-[10.5px] font-bold text-danger-700"
+      >
+        <IconAlertTriangle size={11} />
+        Discrepa con bo3
+      </span>
+    );
+  }
   if (!c.verificacionEquipo?.avanzoBajoResponsabilidad) return null;
   return (
     <span

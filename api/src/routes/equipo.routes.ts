@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
-import { buscarEquiposQuerySchema, historialUnidadQuerySchema, equipoIdParamsSchema, estadoEquipoQuerySchema, graficasEquipoQuerySchema, numeroPorImeiQuerySchema, seriesEquiposBodySchema } from '../schemas/equipo.schema.js';
-import { buscar, historialUnidad, estado, graficas, numeroPorImei, series } from '../controllers/equipo.controller.js';
+import { buscarEquiposQuerySchema, historialUnidadQuerySchema, equipoIdParamsSchema, estadoEquipoQuerySchema, graficasEquipoQuerySchema, numeroPorImeiQuerySchema, seriesEquiposBodySchema, validarUnidadQuerySchema } from '../schemas/equipo.schema.js';
+import { buscar, historialUnidad, estado, graficas, numeroPorImei, series, validarUnidad } from '../controllers/equipo.controller.js';
 
 export const equipoRouter = Router();
 
@@ -21,6 +21,12 @@ equipoRouter.get(
   validate(equipoIdParamsSchema, 'params'),
   validate(estadoEquipoQuerySchema, 'query'),
   estado,
+);
+equipoRouter.get(
+  '/:equipoId/validar-unidad',
+  validate(equipoIdParamsSchema, 'params'),
+  validate(validarUnidadQuerySchema, 'query'),
+  validarUnidad,
 );
 equipoRouter.get(
   '/:equipoId/graficas',

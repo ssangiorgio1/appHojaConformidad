@@ -185,7 +185,7 @@ export const createConformidad = asyncHandler(async (req: Request, res: Response
     elementosIntervenidosDetalle: body.elementosIntervenidosDetalle,
     dispositivosAccion: body.dispositivosAccion,
     unidadNoRevisable: body.unidadNoRevisable ?? null,
-    equipoNoEncontrado: body.equipoNoEncontrado ?? null,
+    extravioEquipo: body.extravioEquipo ?? null,
     preFinalizadoAt: body.preFinalizadoAt ? new Date(body.preFinalizadoAt) : null,
     ubicacionEquipo: body.ubicacionEquipo ?? '',
     cambioEquipoRazon: body.cambioEquipoRazon ?? null,
@@ -376,7 +376,7 @@ export const patchConformidad = asyncHandler(async (req: Request, res: Response)
     throw new HttpError(400, 'PRE must be finished before submitting POST data');
   }
 
-  const topLevel = ['numero', 'cliente', 'fecha', 'hora', 'matricula', 'tipoUnidad', 'instalador', 'responsableEmpresa', 'tipoServicio', 'motivoIntervencion', 'motivoIntervencionDetalle', 'actualizacionSobre', 'actualizacionNumero', 'elementosIntervenidos', 'elementosIntervenidosDetalle', 'dispositivosAccion', 'unidadNoRevisable', 'equipoNoEncontrado', 'ubicacionEquipo', 'cambioEquipoRazon', 'cambioEquipoRazonDetalle', 'instalaSensorModulo'] as const;
+  const topLevel = ['numero', 'cliente', 'fecha', 'hora', 'matricula', 'tipoUnidad', 'instalador', 'responsableEmpresa', 'tipoServicio', 'motivoIntervencion', 'motivoIntervencionDetalle', 'actualizacionSobre', 'actualizacionNumero', 'elementosIntervenidos', 'elementosIntervenidosDetalle', 'dispositivosAccion', 'unidadNoRevisable', 'extravioEquipo', 'ubicacionEquipo', 'cambioEquipoRazon', 'cambioEquipoRazonDetalle', 'instalaSensorModulo'] as const;
   for (const key of topLevel) {
     if (body[key] !== undefined) (record as unknown as Record<string, unknown>)[key] = body[key];
   }
@@ -405,10 +405,15 @@ export const patchConformidad = asyncHandler(async (req: Request, res: Response)
     // finished — without the satisfaccion check, that case would leave the
     // record stuck at 'pendiente_post' forever server-side (even though the
     // técnico's own device already moved on).
-    if (record.post.firma?.url || record.post.firma?.satisfaccion || record.post.firma?.clienteAusente) {
+    // Firma pedida por link y todavía sin llegar (o con el link vencido): la hoja se cierra igual; el envío a Odoo lo retiene la PWA.
+    if (record.post.firma?.url || record.post.firma?.satisfaccion || record.post.firma?.clienteAusente || record.post.firma?.linkEnEspera || record.post.firma?.linkVencido) {
       record.status = 'completo';
     }
   }
+
+  // Acta de equipo no encontrado: no hay POST ni firma que la cierren, la hoja queda completa apenas el técnico la termina
+  // (la PWA manda completadoAt). Sin esto quedaría 'pendiente_post' para siempre.
+  if (record.extravioEquipo && body.completadoAt && record.status === 'pendiente_post') record.status = 'completo';
 
   // Cuándo el servidor se enteró de que la hoja quedó completa (comparado con completadoAt = cuándo se firmó de verdad).
   if (!wasCompleto && record.status === 'completo' && !record.completoRecibidoAt) record.completoRecibidoAt = new Date();
@@ -428,6 +433,11 @@ export const patchConformidad = asyncHandler(async (req: Request, res: Response)
   }
   if (body.verificacionEquipo) {
     record.verificacionEquipo = { ...body.verificacionEquipo, at: new Date(body.verificacionEquipo.at) } as typeof record.verificacionEquipo;
+  }
+  if (body.validacionUnidad !== undefined) {
+    record.validacionUnidad = body.validacionUnidad
+      ? ({ ...body.validacionUnidad, at: new Date(body.validacionUnidad.at) } as typeof record.validacionUnidad)
+      : null;
   }
 
   await record.save();
@@ -561,6 +571,7 @@ function armarFiltroListado(req: Request, query: Omit<ListConformidadesQuery, 'p
   }
   if (query.verificacionEquipo === 'bajo_responsabilidad') filter['verificacionEquipo.avanzoBajoResponsabilidad'] = true;
   else if (query.verificacionEquipo) filter['verificacionEquipo.estado'] = query.verificacionEquipo;
+  if (query.validacionUnidad) filter['validacionUnidad.estado'] = query.validacionUnidad;
   if (query.altaMesaAyuda) filter['altaEquipo.mesaAyuda.checked'] = query.altaMesaAyuda === 'hecho';
   if (query.altaCoordinacion) filter['altaEquipo.coordinacion.checked'] = query.altaCoordinacion === 'hecho';
   if (query.matricula) filter.matricula = new RegExp(escapeRegExp(query.matricula), 'i');
@@ -632,10 +643,10 @@ export const exportConformidades = asyncHandler(async (req: Request, res: Respon
     ConformidadModel.find(filter)
       .select(
         'codigoActa numero cliente responsableEmpresa tecnicoId tecnicoIdPost matricula tipoUnidad ticketOdoo.numero tareaOdoo.id subtareaOdoo.nombre ' +
-          'tipoServicio motivoIntervencion motivoIntervencionDetalle actualizacionSobre actualizacionNumero dispositivosAccion unidadNoRevisable ubicacionEquipo elementosIntervenidos elementosIntervenidosDetalle cambioEquipoRazon cambioEquipoRazonDetalle cambioEquipoTemporal instalaSensorModulo ' +
+          'tipoServicio motivoIntervencion motivoIntervencionDetalle actualizacionSobre actualizacionNumero dispositivosAccion unidadNoRevisable extravioEquipo ubicacionEquipo elementosIntervenidos elementosIntervenidosDetalle cambioEquipoRazon cambioEquipoRazonDetalle cambioEquipoTemporal instalaSensorModulo ' +
           'cambioEquipo.rol cambioUnidad.rol cambioUnidad.desdeRetiro.unidad fecha hora status altaEquipo equipo pre.observaciones ' +
           'post.observaciones post.fallaDetalle post.firma.satisfaccion post.firma.firmedAt post.firma.nombreFirmante post.firma.clienteAusente ' +
-          'verificacionEquipo.avanzoBajoResponsabilidad odooSync.status duplicado.estado',
+          'verificacionEquipo.avanzoBajoResponsabilidad validacionUnidad odooSync.status duplicado.estado',
       )
       .sort(sort)
       .limit(LIMITE_FILAS_EXPORT)

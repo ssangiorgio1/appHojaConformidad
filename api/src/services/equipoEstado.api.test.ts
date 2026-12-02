@@ -4,11 +4,13 @@ const mocks = vi.hoisted(() => ({
   configurada: vi.fn(),
   ultimoReporte: vi.fn(),
   postJson: vi.fn(),
+  equipoId: vi.fn(),
 }));
 
 vi.mock('../config/visionbloApi.js', () => ({
   visionbloApiConfigurada: mocks.configurada,
   ultimoReporteApi: mocks.ultimoReporte,
+  equipoIdApi: mocks.equipoId,
 }));
 vi.mock('../config/visionblo.js', async () => {
   class VisionbloError extends Error {
@@ -26,7 +28,7 @@ vi.mock('../models/FlotaUnidad.js', () => ({
 }));
 
 import { VisionbloError } from '../config/visionblo.js';
-import { estadoDesdeApi, getEstadoEquipo } from './equipoEstado.service.js';
+import { buscarEquipos, estadoDesdeApi, getEstadoEquipo } from './equipoEstado.service.js';
 
 const AHORA = new Date('2026-11-10T14:30:00.000Z');
 
@@ -227,5 +229,50 @@ describe('getEstadoEquipo: la API manda, la cookie es respaldo', () => {
     const e = await getEstadoEquipo(id, { forzar: true });
     expect(e.origen.fuente).toBe('cookie');
     expect(mocks.ultimoReporte).not.toHaveBeenCalled();
+  });
+});
+
+describe('buscarEquipos: si bo3 no responde, la API resuelve el N° de equipo o el IMEI exactos', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.configurada.mockReturnValue(true);
+    mocks.postJson.mockRejectedValue(new VisionbloError('SESSION_EXPIRED', 'venció'));
+  });
+
+  it('N° de equipo completo (la serie): lo encuentra por la API', async () => {
+    mocks.equipoId.mockResolvedValue(33452);
+    const r = await buscarEquipos('2006916');
+    expect(r).toEqual([{ equipoId: 33452, descripcion: 'N° de equipo 2006916' }]);
+    expect(mocks.equipoId).toHaveBeenCalledWith({ serie: '2006916' });
+  });
+
+  it('un IMEI de 15 dígitos se prueba primero como IMEI', async () => {
+    mocks.equipoId.mockResolvedValue(77);
+    const r = await buscarEquipos('861234567890123');
+    expect(r[0].equipoId).toBe(77);
+    expect(mocks.equipoId.mock.calls[0][0]).toEqual({ imei: '861234567890123' });
+  });
+
+  it('un texto parcial no se encuentra: error claro para el técnico', async () => {
+    mocks.equipoId.mockResolvedValue(null);
+    await expect(buscarEquipos('123')).rejects.toThrow('Escribí el N° de equipo completo o escaneá el QR');
+  });
+
+  it('si la API falla (más de un equipo, timeout), se trata como no encontrado', async () => {
+    mocks.equipoId.mockRejectedValue(new Error('Los datos indicados corresponden a más de un equipo'));
+    await expect(buscarEquipos('2006916')).rejects.toThrow('La búsqueda por texto no está disponible');
+  });
+
+  it('sin la API configurada, se mantiene el error original de bo3', async () => {
+    mocks.configurada.mockReturnValue(false);
+    await expect(buscarEquipos('2006916')).rejects.toThrow('venció');
+    expect(mocks.equipoId).not.toHaveBeenCalled();
+  });
+
+  it('con bo3 andando no se usa la API de preinstalación', async () => {
+    mocks.postJson.mockResolvedValue({ '33452': 'EQ 2006916' });
+    const r = await buscarEquipos('2006916');
+    expect(r[0].equipoId).toBe(33452);
+    expect(mocks.equipoId).not.toHaveBeenCalled();
   });
 });

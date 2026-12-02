@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { IconLogout, IconX } from '@/components/ui/Icons';
-import { NAV_ITEMS, roleLabel } from '@/components/Sidebar';
+import { itemsVisibles, roleLabel } from '@/components/Sidebar';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 // Navegación para pantallas < lg (el Sidebar se oculta ahí): barra superior con logo y barra inferior fija
@@ -25,7 +25,7 @@ export function MobileNav() {
     setMasAbierto(false);
   }, [pathname]);
 
-  const items = NAV_ITEMS.filter((item) => !('roles' in item) || (usuario && (item.roles as readonly string[]).includes(usuario.role)));
+  const items = itemsVisibles(usuario?.role);
   const enBarra = items.length > MAX_EN_BARRA + 1 ? items.slice(0, MAX_EN_BARRA) : items;
   const enMas = items.slice(enBarra.length);
   const activo = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));

@@ -37,6 +37,12 @@ const FirmaSchema = new Schema(
     dniFirmante: { type: String },
     cargoFirmante: { type: String },
     clienteAusente: { type: Boolean, default: false },
+    // La firma la hizo el cliente en su propio celular, con un link que le mandó el técnico (ver models/FirmaConformidad.ts).
+    remota: { type: new Schema({ via: { type: String, enum: ['link'] } }, { _id: false }), default: undefined },
+    // Se pidió la firma por link y todavía no llegó: la hoja se cierra igual (el técnico no espera) y el PDF a Odoo se retiene hasta que llegue.
+    linkEnEspera: { type: Boolean, default: undefined },
+    // El link venció sin que el cliente firme: la hoja sigue su camino sin firma, con esta marca.
+    linkVencido: { type: new Schema({ venceAt: { type: Date } }, { _id: false }), default: undefined },
   },
   { _id: false },
 );
@@ -232,7 +238,7 @@ const ConformidadSchema = new Schema(
     // terminó reemplazando el equipo (modelo/imei salen, *Instalado entran).
     motivoIntervencion: {
       type: String,
-      enum: ['cambio_equipo', 'reinicio_manual', 'actualizacion_firmware', 'revisar_ramales', 'cambio_sensor_modulo', 'otro'],
+      enum: ['cambio_equipo', 'reparacion_equipo', 'reinicio_manual', 'actualizacion_firmware', 'revisar_ramales', 'cambio_sensor_modulo', 'otro'],
       default: null,
     },
     // Diagnóstico ("¿Qué se encontró?") de la PWA para cualquier acción; en hojas anteriores, solo el detalle de 'otro'.
@@ -255,8 +261,8 @@ const ConformidadSchema = new Schema(
     completoRecibidoAt: { type: Date, default: null },
     // Desinstalación de una unidad destruida, chocada o incendiada: se salteó el checklist. { motivo, detalle } (ver @wara/shared).
     unidadNoRevisable: { type: Schema.Types.Mixed, default: null },
-    // Desinstalación en la que el cliente avisó que ya habían desinstalado el equipo pero no lo encuentra o lo perdió: { detalle } (ver @wara/shared).
-    equipoNoEncontrado: { type: Schema.Types.Mixed, default: null },
+    // El técnico fue a intervenir el equipo y no lo encontró (extravío): se saltean PRE y POST y la hoja es un acta. { detalle } (ver @wara/shared).
+    extravioEquipo: { type: Schema.Types.Mixed, default: null },
     // Dónde quedó instalado el equipo (texto libre del técnico). Uso interno: no va al PDF.
     ubicacionEquipo: { type: String, default: '' },
     cambioEquipoRazon: { type: String, enum: ['equipo_danado', 'pantalla_danada', 'pantalla_a_gps', 'gps_a_pantalla', 'actualizacion_4g', 'orden_interna', 'otro'], default: null },
@@ -306,6 +312,19 @@ const ConformidadSchema = new Schema(
     cambioUnidad: { type: CambioUnidadSchema, default: () => ({}) },
     // null = hoja anterior a este dato (o sin paso de control): no se puede afirmar nada.
     verificacionEquipo: { type: VerificacionEquipoSchema, default: null },
+    // Auditoría de equipo: ¿el equipo cargado es el que bo3 tiene en esta unidad? 'no_coincide' = bo3 lo tiene en otra unidad
+    // (o la unidad tiene otro equipo). Aviso, no bloquea. null = hoja anterior a este dato o sin validar.
+    validacionUnidad: {
+      type: new Schema(
+        {
+          estado: { type: String, enum: ['coincide', 'no_coincide', 'sin_unidad'], required: true },
+          detalle: { type: String, default: '' },
+          at: { type: Date, default: null },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     // Productos de la orden que no se pudieron instalar/retirar en el lugar: clave de la casilla -> motivo que escribió el
     // técnico. Las claves son los nombres de casilla de la app (camelCase, sin puntos). Vacío = nada que informar.
     noInstalados: { type: Schema.Types.Mixed, default: () => ({}) },

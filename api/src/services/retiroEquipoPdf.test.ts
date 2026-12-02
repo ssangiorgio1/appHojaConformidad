@@ -48,6 +48,15 @@ describe('buildRetiroEquipoHtml', () => {
     expect(entrega).toContain('Acta de entrega de equipo');
     expect(entrega).not.toContain('retiro / entrega');
   });
+  it('con el equipo extraviado, lo que cuenta el técnico es interno: el PDF del cliente no lo lleva', () => {
+    const html = buildRetiroEquipoHtml({ ...base, equipoExtraviado: true, observaciones: 'dice que lo sacó un mecánico' });
+    expect(html).toContain('El equipo no se encontró');
+    expect(html).not.toContain('dice que lo sacó un mecánico');
+    expect(html).not.toContain('Observaciones');
+  });
+  it('en un retiro normal las observaciones sí salen en el PDF', () => {
+    expect(buildRetiroEquipoHtml({ ...base, observaciones: 'Faltaba el precinto' })).toContain('Faltaba el precinto');
+  });
   it('sin firma muestra el motivo', () => {
     const html = buildRetiroEquipoHtml({ ...base, firma: { motivo: 'No había nadie' } });
     expect(html).toContain('Sin persona para firmar');

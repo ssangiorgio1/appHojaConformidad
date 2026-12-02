@@ -31,7 +31,7 @@ function fila(etiqueta: string, valor: string | null | undefined): string {
 
 export function buildRetiroEquipoHtml(data: RetiroEquipoPdfData, logoDataUri?: string): string {
   const resumen = data.equipoExtraviado
-    ? 'El cliente había avisado que ya desinstaló el equipo, pero al retirarlo no lo encuentra o lo extravió. No se recibió ningún equipo. No se intervino la unidad.'
+    ? 'El equipo no se encontró: el cliente lo extravió o no lo encuentra. No se recibió ningún equipo. No se intervino la unidad.'
     : data.modalidad === 'entrega'
       ? 'El cliente entregó el equipo en mano al técnico. No se intervino la unidad.'
       : 'El técnico dejó el equipo entregado. No se intervino la unidad.';
@@ -84,7 +84,7 @@ export function buildRetiroEquipoHtml(data: RetiroEquipoPdfData, logoDataUri?: s
     ${fila(data.modalidad === 'entrega' ? 'Entrega' : 'Queda con', data.entrega.nombre)}
     ${fila('Teléfono', data.entrega.telefono)}
     ${fila('Lugar', data.entrega.lugar)}
-    ${fila('Observaciones', data.observaciones)}
+    ${fila('Observaciones', data.equipoExtraviado ? null : data.observaciones)}
     <tr><td>Técnico</td><td>${esc(data.tecnicoNombre)}</td></tr>
     <tr><td>Fecha y hora</td><td>${esc(formatoFechaHora(data.fechaHora))}</td></tr>
   </table>

@@ -17,6 +17,7 @@ const ROLE_LABEL: Record<UsuarioRole, string> = {
   tecnico: 'Técnico',
   coordinacion: 'Coordinación',
   mesa_ayuda: 'Mesa de ayuda',
+  inventario: 'Inventario',
   admin: 'Admin',
   superadmin: 'Superadmin',
 };
@@ -54,7 +55,7 @@ export default function UsuariosPage() {
       acc[u.role] += 1;
       return acc;
     },
-    { tecnico: 0, coordinacion: 0, mesa_ayuda: 0, admin: 0, superadmin: 0 } as Record<UsuarioRole, number>,
+    { tecnico: 0, coordinacion: 0, mesa_ayuda: 0, inventario: 0, admin: 0, superadmin: 0 } as Record<UsuarioRole, number>,
   );
 
   const filtered = useMemo(() => {
@@ -72,7 +73,7 @@ export default function UsuariosPage() {
           <div className="text-2xl font-extrabold">Usuarios</div>
           <div className="mt-0.5 text-sm font-semibold text-muted">
             {data
-              ? `${data.length} cuentas · ${counts.tecnico} técnicos, ${counts.coordinacion} coordinación, ${counts.mesa_ayuda} mesa de ayuda, ${counts.admin} admins, ${counts.superadmin} superadmin`
+              ? `${data.length} cuentas · ${counts.tecnico} técnicos, ${counts.coordinacion} coordinación, ${counts.mesa_ayuda} mesa de ayuda, ${counts.inventario} inventario, ${counts.admin} admins, ${counts.superadmin} superadmin`
               : 'Cargando...'}
           </div>
         </div>
@@ -136,6 +137,7 @@ export default function UsuariosPage() {
                       <option value="tecnico">{ROLE_LABEL.tecnico}</option>
                       <option value="coordinacion">{ROLE_LABEL.coordinacion}</option>
                       <option value="mesa_ayuda">{ROLE_LABEL.mesa_ayuda}</option>
+                      <option value="inventario">{ROLE_LABEL.inventario}</option>
                       <option value="admin">{ROLE_LABEL.admin}</option>
                       <option value="superadmin">{ROLE_LABEL.superadmin}</option>
                     </select>

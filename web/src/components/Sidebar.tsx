@@ -57,7 +57,7 @@ export const NAV_ITEMS = [
     href: '/deposito',
     label: 'Depósito',
     icon: IconGrid,
-    roles: ['coordinacion', 'admin', 'superadmin'] as const,
+    roles: ['inventario', 'coordinacion', 'admin', 'superadmin'] as const,
   },
   {
     href: '/flota',
@@ -74,6 +74,13 @@ export const NAV_ITEMS = [
   { href: '/usuarios', label: 'Usuarios', icon: IconUsers, roles: ['admin', 'superadmin'] as const },
 ];
 
+// Inventario (el depósito) solo usa su pantalla: lo que no declara roles (Dashboard, Conformidades, Calendario, Atilio) no le corresponde.
+export function itemsVisibles(role: string | undefined) {
+  return NAV_ITEMS.filter((item) =>
+    'roles' in item ? !!role && (item.roles as readonly string[]).includes(role) : role !== 'inventario',
+  );
+}
+
 const COLLAPSE_KEY = 'wara.sidebar.collapsed';
 
 export function roleLabel(role: string) {
@@ -81,6 +88,7 @@ export function roleLabel(role: string) {
   if (role === 'admin') return 'Admin';
   if (role === 'coordinacion') return 'Coordinación';
   if (role === 'mesa_ayuda') return 'Mesa de ayuda';
+  if (role === 'inventario') return 'Inventario';
   return 'Técnico';
 }
 
@@ -103,7 +111,7 @@ export function Sidebar() {
     });
   }
 
-  const items = NAV_ITEMS.filter((item) => !item.roles || (usuario && item.roles.includes(usuario.role as never)));
+  const items = itemsVisibles(usuario?.role);
   const initials = (usuario?.nombre || usuario?.email || '?')
     .split(' ')
     .map((p) => p[0])

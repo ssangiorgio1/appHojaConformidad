@@ -12,6 +12,7 @@ import { getRetiroEquipoPdf, listRetirosEquipo, listUsuarios } from '@/lib/api';
 import { useApiData } from '@/lib/useApiData';
 import { useAuth } from '@/auth/AuthContext';
 import { formatFechaHora, formatIsoDateTime } from '@/lib/format';
+import { TareaIdLink, TicketIdLink } from '@/components/TicketOdooLink';
 import type { EstadoEquipoRetiro, ModalidadRetiro, RetiroEquipoDoc } from '@/lib/types';
 
 const PAGE_SIZE = 20;
@@ -54,9 +55,9 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactN
 // Estado del envío del PDF al ticket de Odoo, para que coordinación vea si el acta llegó o por qué no.
 function EstadoPdfTicket({ a }: { a: RetiroEquipoDoc }) {
   if (!a.ticketOdooId) return <span className="text-muted">Sin ticket vinculado: el acta no se adjuntó a Odoo</span>;
-  if (a.pdfAt) return <span>Adjunto al ticket #{a.ticketOdooId} · {formatIsoDateTime(a.pdfAt)}</span>;
-  if (a.pdfError) return <span className="text-bad">No se pudo adjuntar al ticket #{a.ticketOdooId}: {a.pdfError}</span>;
-  return <span className="text-muted">Pendiente de adjuntar al ticket #{a.ticketOdooId}</span>;
+  if (a.pdfAt) return <span>Adjunto al ticket <TicketIdLink id={a.ticketOdooId} /> · {formatIsoDateTime(a.pdfAt)}</span>;
+  if (a.pdfError) return <span className="text-bad">No se pudo adjuntar al ticket <TicketIdLink id={a.ticketOdooId} />: {a.pdfError}</span>;
+  return <span className="text-muted">Pendiente de adjuntar al ticket <TicketIdLink id={a.ticketOdooId} /></span>;
 }
 
 function DetalleActa({ a }: { a: RetiroEquipoDoc }) {
@@ -97,9 +98,12 @@ function DetalleActa({ a }: { a: RetiroEquipoDoc }) {
             {faltantes.length > 0 && <div className="text-bad">Faltan: {faltantes.join(', ')}</div>}
           </Dato>
         )}
-        {a.observaciones && <Dato etiqueta="Observaciones">{a.observaciones}</Dato>}
+        {a.observaciones && <Dato etiqueta={a.equipoExtraviado ? 'Qué pasó (interno, no sale en el PDF)' : 'Observaciones'}>{a.observaciones}</Dato>}
         {a.reinstalaEnOtraUnidad && <Dato etiqueta="Destino del equipo">Se instala en otra unidad del cliente (cambio de unidad)</Dato>}
-        <Dato etiqueta="Tarea de Odoo">#{a.tareaOdooId}{a.subtareaOdooId ? <span className="text-muted"> · unidad #{a.subtareaOdooId}</span> : null}</Dato>
+        <Dato etiqueta="Tarea de Odoo">
+          <TareaIdLink id={a.tareaOdooId} />
+          {a.subtareaOdooId ? <span className="text-muted"> · <TareaIdLink id={a.subtareaOdooId} prefijo="unidad " /></span> : null}
+        </Dato>
         <Dato etiqueta="PDF en el ticket">
           <EstadoPdfTicket a={a} />
         </Dato>
@@ -395,7 +399,7 @@ export default function ActasPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12px] font-semibold">
                   <div className="truncate text-muted">Equipo: <span className="text-text">{equipoResumen(a)}</span></div>
-                  <div className="truncate text-muted">Ticket: <span className="text-text">{a.ticketOdooId ? `#${a.ticketOdooId}` : '—'}</span></div>
+                  <div className="truncate text-muted">Ticket: <span className="text-text">{a.ticketOdooId ? <TicketIdLink id={a.ticketOdooId} /> : '—'}</span></div>
                   <div className="truncate text-muted">Téc.: <span className="text-text">{nombreTecnico(a)}</span></div>
                   <div className="truncate text-muted">{formatIsoDateTime(a.createdAt)}</div>
                 </div>
@@ -469,7 +473,7 @@ export default function ActasPage() {
                       </div>
                       <div className="p-3.5 text-[13px] font-bold text-primary">{a.subtareaNombre || 'Sin unidad'}</div>
                       <div className="p-3.5 text-[13px] font-semibold">{a.clienteNombre || '—'}</div>
-                      <div className="p-3.5 text-[13px] font-semibold text-muted">{a.ticketOdooId ? `#${a.ticketOdooId}` : '—'}</div>
+                      <div className="p-3.5 text-[13px] font-semibold text-muted">{a.ticketOdooId ? <TicketIdLink id={a.ticketOdooId} /> : '—'}</div>
                       <div className="flex flex-col items-start gap-1 p-3.5">
                         <Badge tone={MODALIDAD_TONE[a.modalidad]}>{MODALIDAD_LABEL[a.modalidad]}</Badge>
                         {a.equipoExtraviado && <Badge tone="bad">Equipo extraviado</Badge>}

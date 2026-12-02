@@ -7,7 +7,7 @@ const usuarioSchema = new Schema(
     nombre: { type: String, default: '' },
     role: {
       type: String,
-      enum: ['tecnico', 'admin', 'superadmin', 'coordinacion', 'mesa_ayuda'],
+      enum: ['tecnico', 'admin', 'superadmin', 'coordinacion', 'mesa_ayuda', 'inventario'],
       default: 'tecnico',
     },
     legajo: { type: String, default: '' },

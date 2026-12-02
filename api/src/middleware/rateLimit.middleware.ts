@@ -2,7 +2,25 @@ import rateLimit from 'express-rate-limit';
 
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 300,
+  // Por IP: varios técnicos detrás de la misma IP (CGNAT del carrier, proxy) comparten este balde. 300 quedaba corto en
+  // pruebas seguidas y con varios técnicos; el límite por cuenta (userLimiter) sigue acotando el abuso.
+  limit: 1500,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Rutas PÚBLICAS de firma por link (sin login): mucho más bajo que el límite general, porque no hay cuenta que acotar. Leer el pedido
+// es liviano; firmar recibe una imagen de hasta 400 KB, así que se limita más.
+export const firmaPublicaLecturaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+export const firmaPublicaFirmaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
 });

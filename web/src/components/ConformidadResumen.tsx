@@ -73,6 +73,29 @@ export function LlegadaTardeAviso({ c }: { c: ConformidadDoc }) {
 // técnico avanzó igual con el equipo sin confirmar: coordinación puede revisar esas hojas. Las hojas anteriores
 // a este dato (sin `verificacionEquipo`) no muestran nada, porque no se puede afirmar nada de ellas.
 export function VerificacionEquipoAviso({ c }: { c: ConformidadDoc }) {
+  const u = c.validacionUnidad;
+  const discrepancia =
+    u?.estado === 'no_coincide' ? (
+      <div className="mt-2 rounded-md border border-danger-200 bg-danger-50 p-3 text-xs text-danger-700">
+        <div className="flex items-center gap-1.5 font-extrabold">
+          <IconAlertTriangle size={14} />
+          Discrepa con bo3: el equipo no coincide con la unidad
+        </div>
+        <div className="mt-0.5 font-medium">
+          {u.detalle}
+          {u.at ? ` (${formatIsoDateTime(u.at)})` : ''}
+        </div>
+      </div>
+    ) : null;
+  return (
+    <>
+      {discrepancia}
+      <VerificacionEquipoAvisoBase c={c} />
+    </>
+  );
+}
+
+function VerificacionEquipoAvisoBase({ c }: { c: ConformidadDoc }) {
   const v = c.verificacionEquipo;
   // Sin batería: no es un avance bajo responsabilidad, el técnico declaró que no había nada que probar.
   if (v?.sinBateria) {
@@ -247,6 +270,20 @@ export function ConformidadResumenBody({ c, mostrarTicket = true }: { c: Conform
           )}
           <InfoField label="Tipo de servicio">{tipoServicioLabel}</InfoField>
           {/* Desinstalación de una unidad destruida, chocada o incendiada: se salteó el checklist. Bien visible para mesa de ayuda. */}
+          {/* Extravío del equipo: la hoja es un acta (no hay PRE ni POST). Bien visible para mesa de ayuda. */}
+          {c.extravioEquipo && (
+            <InfoField label="Equipo no encontrado">
+              <Badge tone="warn">Extravío del equipo</Badge>
+              {c.extravioEquipo.detalle?.trim() && <span className="ml-1.5">{c.extravioEquipo.detalle.trim()}</span>}
+            </InfoField>
+          )}
+          {c.extravioEquipo && (
+            <InfoField label="Equipo que figuraba">
+              {c.extravioEquipo.equipo?.modelo?.trim()
+                ? `${c.extravioEquipo.equipo.modelo.trim()}${c.extravioEquipo.equipo.imei?.trim() ? ` · IMEI ${c.extravioEquipo.equipo.imei.trim()}` : ''}`
+                : 'No se pudo determinar'}
+            </InfoField>
+          )}
           {checklistOmitido(c) && c.unidadNoRevisable?.motivo && (
             <InfoField label="Checklist omitido">
               <Badge tone="warn">{UNIDAD_NO_REVISABLE_LABELS[c.unidadNoRevisable.motivo]}</Badge>
@@ -254,13 +291,6 @@ export function ConformidadResumenBody({ c, mostrarTicket = true }: { c: Conform
             </InfoField>
           )}
         
-          {/* Desinstalación: el cliente avisó que ya habían desinstalado el equipo, pero no lo encuentra o lo perdió. */}
-          {c.equipoNoEncontrado && (
-            <InfoField label="Equipo no encontrado">
-              <Badge tone="warn">El cliente no lo encuentra o lo perdió</Badge>
-              {c.equipoNoEncontrado.detalle?.trim() && <span className="ml-1.5">{c.equipoNoEncontrado.detalle.trim()}</span>}
-            </InfoField>
-          )}
           {c.tipoServicio === 'cambio_unidad' && c.cambioUnidad?.rol && (
             <InfoField label="Cambio de unidad">
               {c.cambioUnidad.rol === 'origen' ? 'Unidad de origen (desinstalación)' : 'Unidad de destino (instalación)'}

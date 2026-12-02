@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
     resolveAlias: {
       './checklist.js': '../packages/shared/src/checklist.ts',
       './equipo.js': '../packages/shared/src/equipo.ts',
+      './equipoSerie.js': '../packages/shared/src/equipoSerie.ts',
       './photoSlots.js': '../packages/shared/src/photoSlots.ts',
       './serviceMode.js': '../packages/shared/src/serviceMode.ts',
       './types.js': '../packages/shared/src/types.ts',

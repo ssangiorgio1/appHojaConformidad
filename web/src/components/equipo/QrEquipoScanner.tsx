@@ -19,13 +19,27 @@ export interface QrEquipoResult {
   imei: string;
 }
 
-export function QrScanButton({ onScan }: { onScan: (result: QrEquipoResult) => void }) {
+// `compact`: solo el ícono de la cámara, para ponerlo al lado de un campo (ej. el N° de serie del remito).
+export function QrScanButton({ onScan, compact = false, label = 'Escanear QR' }: { onScan: (result: QrEquipoResult) => void; compact?: boolean; label?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" variant="ghost" className="border border-neutral-300" onClick={() => setOpen(true)}>
-        <IconCamera size={16} /> Escanear QR
-      </Button>
+      {compact ? (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setOpen(true)}
+          className="shrink-0 rounded-md border border-neutral-300 bg-white p-2 text-primary-700 transition hover:bg-primary-50"
+          aria-label={label}
+          title={label}
+        >
+          <IconCamera size={16} />
+        </button>
+      ) : (
+        <Button type="button" variant="ghost" className="border border-neutral-300" onClick={() => setOpen(true)}>
+          <IconCamera size={16} /> {label}
+        </Button>
+      )}
       {open && (
         <QrScanOverlay
           onCancel={() => setOpen(false)}

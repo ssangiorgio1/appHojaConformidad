@@ -122,11 +122,21 @@ const POST_PHOTO_SLOTS_REPARACION: PhotoSlotDef[] = [
   { key: 'odometro', label: 'Odómetro / horómetro', required: true },
 ];
 
+// Acción "Otro" de una intervención: la foto del equipo que se interviene queda como constancia para auditar que el técnico revisó que el
+// equipo coincida con la patente de la unidad (nada más lo controla).
+const POST_PHOTO_SLOTS_REPARACION_OTRO: PhotoSlotDef[] = [
+  { key: 'equipo_intervenido', label: 'Equipo que se interviene (que se vea el N° de equipo)', required: true, multi: true },
+  ...POST_PHOTO_SLOTS_REPARACION,
+];
+
 function postSlotsBase(mode: ServiceMode, motivoIntervencion?: MotivoIntervencion | null): PhotoSlotDef[] {
   if (mode === 'retiro') return POST_PHOTO_SLOTS_RETIRO;
   if (mode === 'cambio_equipo') return POST_PHOTO_SLOTS_CAMBIO_EQUIPO;
-  // Una intervención que terminó en cambio de equipo documenta lo mismo que un cambio de equipo (retiro + instalación).
-  if (mode === 'reparacion') return motivoIntervencion === 'cambio_equipo' ? POST_PHOTO_SLOTS_CAMBIO_EQUIPO : POST_PHOTO_SLOTS_REPARACION;
+  if (mode === 'reparacion') {
+    // Una intervención que terminó en cambio de equipo documenta lo mismo que un cambio de equipo (retiro + instalación).
+    if (motivoIntervencion === 'cambio_equipo') return POST_PHOTO_SLOTS_CAMBIO_EQUIPO;
+    return motivoIntervencion === 'otro' ? POST_PHOTO_SLOTS_REPARACION_OTRO : POST_PHOTO_SLOTS_REPARACION;
+  }
   return POST_PHOTO_SLOTS_INSTALACION;
 }
 

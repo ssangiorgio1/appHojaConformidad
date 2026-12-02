@@ -23,6 +23,8 @@ import { internalRouter } from './routes/internal.routes.js';
 import { ruteoRouter } from './routes/ruteo.routes.js';
 import { planificacionRouter } from './routes/planificacion.routes.js';
 import { liquidacionRouter } from './routes/liquidacion.routes.js';
+import { depositoRouter } from './routes/deposito.routes.js';
+import { firmaConformidadPublicaRouter, firmaConformidadRouter } from './routes/firmaConformidad.routes.js';
 import { errorMiddleware } from './middleware/error.middleware.js';
 import { apiLimiter } from './middleware/rateLimit.middleware.js';
 
@@ -46,6 +48,8 @@ app.use(
   }),
 );
 app.use(express.json({ limit: '2mb' }));
+// El token del link de firma es un secreto (quien lo tiene puede firmar): no se escribe en los logs de acceso.
+morgan.token('url', (req) => String((req as { originalUrl?: string; url?: string }).originalUrl ?? (req as { url?: string }).url ?? '').replace(/(\/api\/(?:publico\/firma-transferencia|firmas-transferencia)\/)[^/?\s]+/, '$1***'));
 app.use(morgan(env.NODE_ENV === 'development' ? 'dev' : 'combined'));
 app.use('/api', apiLimiter);
 
@@ -68,9 +72,12 @@ app.use('/api/equipos', equipoRouter);
 app.use('/api/ubicacion', ubicacionRouter);
 app.use('/api/firmas-transferencia', firmaTransferenciaRouter);
 app.use('/api/publico/firma-transferencia', firmaTransferenciaPublicaRouter);
+app.use('/api/firma-conformidad', firmaConformidadRouter);
+app.use('/api/publico/firma-conformidad', firmaConformidadPublicaRouter);
 app.use('/api/ruteo', ruteoRouter);
 app.use('/api/planificacion', planificacionRouter);
 app.use('/api/liquidacion', liquidacionRouter);
+app.use('/api/deposito', depositoRouter);
 app.use('/api/internal', internalRouter);
 
 app.use(errorMiddleware);

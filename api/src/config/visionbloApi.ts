@@ -69,6 +69,14 @@ export interface UltimoReporteApi {
   ultimo_reporte: Record<string, EventoApi>;
 }
 
+// equipo_id a partir de IMEI o serie (el N° de equipo es la serie de VisionBLO). Coincidencia EXACTA, no aproximada: un texto parcial
+// no encuentra nada. null si no hay coincidencia (la API devuelve `equipo_id: false`, que no es un error). Con datos que corresponden
+// a más de un equipo la API responde un error, que sube como VisionbloApiError.
+export async function equipoIdApi(datos: { imei?: string; serie?: string }): Promise<number | null> {
+  const r = await llamar<{ ok: true; equipo_id: number | false }>('get_equipo_id', datos);
+  return typeof r.equipo_id === 'number' ? r.equipo_id : null;
+}
+
 export function ultimoReporteApi(equipoId: number): Promise<UltimoReporteApi> {
   return llamar<UltimoReporteApi>('ultimo_reporte', { equipo_id: equipoId });
 }

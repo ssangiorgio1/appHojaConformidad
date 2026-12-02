@@ -42,7 +42,7 @@ export type PrintableConformidad = Pick<
   | 'elementosIntervenidosDetalle'
   | 'dispositivosAccion'
   | 'unidadNoRevisable'
-  | 'equipoNoEncontrado'
+  | 'extravioEquipo'
   | 'verificacionEquipo'
   | 'cambioEquipoRazon'
   | 'instalaSensorModulo'
@@ -54,7 +54,10 @@ export type PrintableConformidad = Pick<
 
 function fmtDateTime(dateStr?: string, timeStr?: string): string {
   if (!dateStr) return '—';
-  return dateStr + (timeStr ? ' ' + timeStr : '');
+  // Se muestra "dd/mm/aaaa HH:mm" (la fecha se guarda como AAAA-MM-DD).
+  const m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const fecha = m ? `${m[3]}/${m[2]}/${m[1]}` : dateStr;
+  return fecha + (timeStr ? ' ' + timeStr : '');
 }
 
 function esc(s?: string | number | null): string {
@@ -75,6 +78,8 @@ function sigSrc(firma: Firma | null): string | undefined {
 // cliente nunca estuvo disponible como si simplemente no llegó a firmar, sin
 // ningún antecedente en el PDF.
 function sigPlaceholder(firma: Firma | null): string {
+  if (firma?.linkVencido) return '<div class="sig-line sig-refused">Se envió el link de la firma pero expiró por inactividad</div>';
+  if (firma?.linkEnEspera) return '<div class="sig-line sig-refused">Firma pendiente: enviada por link al cliente</div>';
   if (firma?.clienteAusente) return '<div class="sig-line sig-refused">Cliente ausente</div>';
   if (firma?.satisfaccion === 'no_firma_insatisfecho') return '<div class="sig-line sig-refused">No firma — disconformidad</div>';
   return '<div class="sig-line"></div>';
@@ -87,8 +92,6 @@ function siNoBadge(value: ChecklistValue): string {
 }
 
 function checklistTable(record: PrintableConformidad, soloPre = false): string {
-  // Desinstalación con "No se encontró el equipo": el checklist sale sin tildar (y sin detalles); el motivo va en la tarjeta "Equipo no encontrado".
-  const sinRevisar = !!record.equipoNoEncontrado;
   let rows = '';
   for (const item of checklistItemsFor(record.tipoUnidad)) {
     if (item.group) {
@@ -96,11 +99,11 @@ function checklistTable(record: PrintableConformidad, soloPre = false): string {
     }
     if (item.hiddenInPdf) continue;
     const indented = item.key.startsWith('item6_');
-    const pre = sinRevisar ? null : (record.pre.checklist[item.key] ?? null);
-    const post = sinRevisar ? null : (record.post.checklist[item.key] ?? null);
+    const pre = record.pre.checklist[item.key] ?? null;
+    const post = record.post.checklist[item.key] ?? null;
     // Any item with requiresDetailWhen (item6_falla, item7, item8 today) may
     // carry a detail — not just the falla, unlike before.
-    const detailField = item.detailHiddenInPdf || sinRevisar ? undefined : DETAIL_FIELD_BY_KEY[item.key];
+    const detailField = item.detailHiddenInPdf ? undefined : DETAIL_FIELD_BY_KEY[item.key];
     const preDetalle = detailField ? record.pre[detailField] : undefined;
     const postDetalle = detailField ? record.post[detailField] : undefined;
     rows += `<tr>
@@ -224,18 +227,7 @@ function equipoGrid(record: PrintableConformidad): string {
       )
     : '';
 
-  // Desinstalación en la que el equipo no se encontró: queda asentado para que no parezca un dato que se olvidó cargar.
-  const noEncontradoCard = record.equipoNoEncontrado
-    ? equipCard(
-        'Equipo no encontrado',
-        '<tr><td class="k">Situación</td><td class="v">El cliente avisó que ya habían desinstalado el equipo, pero no se encuentra o se extravió.</td></tr>',
-        // El detalle que escribe el técnico es de uso interno (panel y Excel): al cliente solo se le muestra el texto genérico.
-        'equip-card-wide',
-      )
-    : '';
-
   const cards = [
-    noEncontradoCard,
     intervenidosCard,
     equipCard(datosEquipoTitle, fieldRows(equipo, datosEquipoFields, tipoServicio), "equip-card-wide"),
     equipCard('Sensores', fieldRows(equipo, byTitle['Sensores'].fields, tipoServicio)),
@@ -473,6 +465,42 @@ function fotosIntervenidosLabels(record: PrintableConformidad): Record<string, s
   );
 }
 
+
+// Acta de extravío: el técnico fue a intervenir el equipo (desinstalarlo, cambiarlo de unidad o intervenirlo) y no lo encontró.
+// Se saltean PRE y POST, así que la hoja es solo esto: quién, dónde, qué se iba a hacer y lo que contó el técnico.
+function actaExtravioEquipo(record: PrintableConformidad): string {
+  const tarea =
+    record.tipoServicio === 'desinstalacion'
+      ? 'desinstalar el equipo'
+      : record.tipoServicio === 'cambio_unidad' || record.tipoServicio === 'cambio_equipo'
+        ? 'realizar el cambio de unidad'
+        : 'intervenir el equipo';
+  const unidad = record.tipoUnidad === 'otro_equipo' ? 'el equipo' : 'la unidad';
+  const detalle = record.extravioEquipo?.detalle?.trim();
+  const firma = record.pre.firma;
+  const eq = record.extravioEquipo?.equipo;
+  const equipoTexto = eq?.modelo?.trim() ? `N° de serie <strong>${esc(eq.modelo.trim())}</strong>${eq.imei?.trim() ? ` · IMEI <strong>${esc(eq.imei.trim())}</strong>` : ''}` : 'no se pudo determinar';
+  return `<div class="keep-together">
+    <div class="section-banner">Constancia: equipo no encontrado</div>
+    <div class="obs-box" style="min-height: 0; line-height: 1.55;">
+      El técnico <strong>${esc(record.instalador) || '—'}</strong> se presentó el <strong>${esc(fmtDateTime(record.fecha, record.hora))}</strong> para
+      ${tarea} en ${unidad} <strong>${esc(record.matricula) || '—'}</strong> del cliente <strong>${esc(record.cliente) || '—'}</strong>
+      y <strong>no se encontró el equipo</strong> (extravío del equipo). Por ese motivo no se realizó la revisión previa ni el servicio.
+    </div>
+  </div>
+  <div class="keep-together"><div class="obs-label">Equipo que figura en la unidad</div><div class="obs-box" style="min-height: 0;">${equipoTexto}</div></div>
+  ${detalle ? `<div class="keep-together"><div class="obs-label">Detalle</div><div class="obs-box">${esc(detalle)}</div></div>` : ''}
+  <div class="keep-together">
+    <div class="sig-row">
+      <div class="sig-block">
+        ${sigSrc(firma) ? `<img class="sig" src="${esc(sigSrc(firma))}">` : firma?.satisfaccion === 'no_firma_insatisfecho' ? '<div class="sig-line sig-refused">El cliente se negó a firmar</div>' : sigPlaceholder(firma)}
+        <div class="sig-caption">Firma del cliente${firma?.nombreFirmante ? ` — ${esc(firma.nombreFirmante)}` : ''}${firma?.dniFirmante ? ` — DNI ${esc(firma.dniFirmante)}` : ''}${firma?.cargoFirmante ? ` — ${esc(firma.cargoFirmante)}` : ''}</div>
+        ${firma?.motivo && (firma.clienteAusente || firma.satisfaccion === 'no_firma_insatisfecho') ? `<div class="sig-caption">Motivo: ${esc(firma.motivo)}</div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
 export async function buildPrintHtml(
   registro: PrintableConformidad,
   opts?: {
@@ -508,7 +536,7 @@ export async function buildPrintHtml(
   // Reinicio / actualización: van solo si se marcó qué se reinició o actualizó (hojas nuevas), con el N° de serie.
   const dispositivos = accionConDispositivos(record.motivoIntervencion) ? dispositivosAccionTexto(record.dispositivosAccion) : '';
   const motivoIntervencionLabel =
-    record.motivoIntervencion === 'cambio_equipo' || record.motivoIntervencion === 'cambio_sensor_modulo'
+    record.motivoIntervencion === 'cambio_equipo' || record.motivoIntervencion === 'reparacion_equipo' || record.motivoIntervencion === 'cambio_sensor_modulo'
       ? MOTIVO_INTERVENCION_LABELS[record.motivoIntervencion]
       : dispositivos && record.motivoIntervencion
         ? `${MOTIVO_INTERVENCION_LABELS[record.motivoIntervencion].replace(/ del equipo$/, '')} (${dispositivos})`
@@ -534,7 +562,7 @@ export async function buildPrintHtml(
     </div>
   </div>
   <div class="title-banner">
-    <span class="t">Hoja de Conformidad</span>
+    <span class="t">${record.extravioEquipo ? 'Acta de equipo no encontrado' : 'Hoja de Conformidad'}</span>
     <div class="banner-pills">
       ${tipoServicioLabel ? `<span class="status-pill">${esc(tipoServicioLabel)}</span>` : ''}
       ${record.instalaSensorModulo ? `<span class="status-pill">Instalación de sensor o módulo</span>` : ''}
@@ -557,7 +585,7 @@ export async function buildPrintHtml(
     </table>
   </div>
 
-  <div class="keep-together">
+  ${record.extravioEquipo ? actaExtravioEquipo(record) : `  <div class="keep-together">
     <div class="section-banner">${record.tipoUnidad === 'otro_equipo' ? 'Revisión general del equipo antes de comenzar' : `Revisión general del vehículo antes de comenzar la ${mode === 'retiro' ? 'desinstalación' : 'instalación'}`}</div>
     ${checklistOmitidoPara(record, mode === 'retiro') ? checklistNoRealizado(record) : checklistTable(record, soloPre)}
   </div>
@@ -598,7 +626,7 @@ export async function buildPrintHtml(
         }
       </div>
     </div>
-  </div>`}`;
+  </div>`}`}`;
   return opts?.soloCuerpo ? cuerpo : documentoHtml(cuerpo);
 }
 

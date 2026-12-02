@@ -12,8 +12,16 @@ import { useAuth } from '@/auth/AuthContext';
 // (React Compiler-era) requires that statically, and this hook's whole point
 // is to accept a caller-supplied deps array, which it can't otherwise satisfy.
 // `enabled: false` pospone la primera carga (p. ej. hasta restaurar los filtros guardados) para no pedir dos veces.
-export function useApiData<T>(fn: (idToken: string) => Promise<T>, deps: unknown[], enabled = true) {
-  const { getIdToken } = useAuth();
+//
+// `cacheKey` (opcional): guarda en memoria el último resultado de esta pantalla (por usuario y por deps). Al volver a la pantalla, o al
+// volver a un filtro ya visto, se muestra enseguida lo último que se cargó y se actualiza por atrás (loading sigue en true mientras tanto).
+// Vive solo mientras la pestaña esté abierta; sin `cacheKey` el hook se comporta como siempre.
+const cacheMemoria = new Map<string, unknown>();
+
+export function useApiData<T>(fn: (idToken: string) => Promise<T>, deps: unknown[], enabled = true, cacheKey?: string) {
+  const { getIdToken, usuario } = useAuth();
+  const claveBase = cacheKey && usuario ? `${usuario._id}|${cacheKey}` : null;
+  const claveRef = useRef<string | null>(null);
   const fnRef = useRef(fn);
   const getIdTokenRef = useRef(getIdToken);
   useEffect(() => {
@@ -21,7 +29,13 @@ export function useApiData<T>(fn: (idToken: string) => Promise<T>, deps: unknown
     getIdTokenRef.current = getIdToken;
   });
 
-  const [data, setData] = useState<T | null>(null);
+  const depsKey = JSON.stringify([enabled, deps]);
+  const claveActual = claveBase ? `${claveBase}|${depsKey}` : null;
+  useEffect(() => {
+    claveRef.current = claveActual;
+  });
+
+  const [data, setData] = useState<T | null>(() => (claveActual ? ((cacheMemoria.get(claveActual) as T | undefined) ?? null) : null));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -32,11 +46,13 @@ export function useApiData<T>(fn: (idToken: string) => Promise<T>, deps: unknown
 
   const run = useCallback(async () => {
     const id = ++requestId.current;
+    const clave = claveRef.current;
     setLoading(true);
     setError(null);
     try {
       const token = await getIdTokenRef.current();
       const result = await fnRef.current(token);
+      if (clave) cacheMemoria.set(clave, result);
       if (id === requestId.current) setData(result);
     } catch (err) {
       if (id === requestId.current) setError((err as Error).message);
@@ -45,11 +61,11 @@ export function useApiData<T>(fn: (idToken: string) => Promise<T>, deps: unknown
     }
   }, []);
 
-  const depsKey = JSON.stringify([enabled, deps]);
-
   useEffect(() => {
     if (!enabled) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- this IS the fetch-on-deps-change effect
+    // Cambió el filtro: si ya se vio, se muestra lo guardado mientras llega lo nuevo.
+    const guardado = claveRef.current ? cacheMemoria.get(claveRef.current) : undefined;
+    if (guardado !== undefined) setData(guardado as T);
     run();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `depsKey` stands in for the caller's own deps array
   }, [depsKey]);

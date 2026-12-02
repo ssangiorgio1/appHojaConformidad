@@ -5,7 +5,8 @@ import { VisionbloError } from '../config/visionblo.js';
 import { getGraficasRango } from '../services/equipoGraficas.service.js';
 import { numeroEquipoPorImei } from '../services/stockEquipo.service.js';
 import { getHistorialUnidad } from '../services/historialUnidad.service.js';
-import { buscarEquipos, getEstadoEquipo, getSeriesEquipos, vistaTecnico } from '../services/equipoEstado.service.js';
+import { validarEquipoUnidad } from '../services/validacionUnidad.service.js';
+import { buscarEquipos,getEstadoEquipo, getSeriesEquipos, vistaTecnico } from '../services/equipoEstado.service.js';
 
 function traducirError(err: unknown): never {
   if (err instanceof VisionbloError) throw new HttpError(err.code === 'NOT_CONFIGURED' ? 503 : 502, err.message);
@@ -51,7 +52,15 @@ export const estado =asyncHandler(async (req: Request, res: Response) => {
   }
 });
 
-export const graficas = asyncHandler(async (req: Request, res: Response) => {
+// ¿El equipo cargado es el que bo3 tiene en esa unidad? Aviso para el técnico (ver validacionUnidad.service.ts). El aviso incluye el cliente de la
+// unidad donde figura el equipo (pedido del usuario 2026-12-02): ayuda a ubicar el dedazo sin ir a buscarlo a bo3.
+export const validarUnidad = asyncHandler(async (req: Request, res: Response) => {
+  const { equipoId } = req.params as unknown as { equipoId: number };
+  const { matricula, modo } = req.query as unknown as { matricula: string; modo: 'mismo_equipo' | 'equipo_nuevo' };
+  res.json(await validarEquipoUnidad({ equipoId, matricula, modo, incluirCliente: true }));
+});
+
+export const graficas =asyncHandler(async (req: Request, res: Response) => {
   const { equipoId } = req.params as unknown as { equipoId: number };
   const { desde, hasta } = req.query as unknown as { desde: string; hasta: string };
   try {

@@ -12,6 +12,7 @@ import type {
   ListConformidadesQuery,
   ListRetirosEquipoQuery,
   RetiroEquipoDoc,
+  CargaPreparacion,
   ExportConformidadesRespuesta,
   IncidenciaDestinatario,
   ListSubtareaIncidenciasQuery,
@@ -20,6 +21,24 @@ import type {
   ReporteTecnico,
   ReporteVisita,
   ReporteVisitasQuery,
+  RespuestaPreparacion,
+  EventoHistorialPreparacion,
+  RemitoListado,
+  CategoriaStockCantidad,
+  MovimientoCantidad,
+  SaldoCantidad,
+  PaginaStock,
+  EquipoStockItem,
+  FichaEquipo,
+  MovimientoEquipo,
+  ResultadoCargaEquipos,
+  ResumenStockEquipos,
+  EstadoLab,
+  TecnicoDeposito,
+  Traspaso,
+  TraspasoBody,
+  TipoTraspaso,
+  UbicacionEquipo,
   RetiroPendiente,
   SubtareaIncidencia,
   Usuario,
@@ -126,6 +145,16 @@ export async function getRetiroEquipoPdf(idToken: string, id: string): Promise<B
   return res.blob();
 }
 
+// PDF del remito del depósito (formato BO3): firmado, con su N° y su firma, o como borrador. Binario, no pasa por apiFetch.
+export async function getRemitoPdf(idToken: string, fecha: string, tecnicoId: number): Promise<Blob> {
+  const res = await fetch(`${API_URL}/api/deposito/remitos/${fecha}/${tecnicoId}/pdf`, { headers: { Authorization: `Bearer ${idToken}` } });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error ?? res.statusText);
+  }
+  return res.blob();
+}
+
 export function getConformidad(idToken: string, id: string) {
   return apiFetch<ConformidadDoc>(`/api/conformidades/${id}`, idToken);
 }
@@ -185,6 +214,62 @@ function calendarQueryString(query: ListCalendarTasksQuery): string {
 export function listCalendarTasks(idToken: string, query: ListCalendarTasksQuery) {
   return apiFetch<{ data: CalendarTask[] }>(`/api/calendar/tasks${calendarQueryString(query)}`, idToken).then((r) => r.data);
 }
+
+// Depósito: lo coordinado para preparar, por día y técnico, y la marca "preparado".
+export function getPreparacion(idToken: string, desde: string, hasta: string, forzar = false) {
+  const qs = new URLSearchParams({ desde, hasta, ...(forzar ? { forzar: '1' } : {}) });
+  return apiFetch<RespuestaPreparacion>(`/api/deposito/preparacion?${qs}`, idToken);
+}
+
+// Guarda lo que lleva cada unidad y los materiales (reemplaza lo anterior). `marcaQuitada`: el día estaba "preparado" y al editar
+// se quitó la marca.
+export function guardarCargaPreparacion(idToken: string, fecha: string, tecnicoId: number, carga: CargaPreparacion) {
+  return apiFetch<{ marcaQuitada: boolean }>(`/api/deposito/preparacion/${fecha}/${tecnicoId}/carga`, idToken, { method: 'PUT', body: carga });
+}
+
+// Historial de remitos y marcas de un período (también días pasados, que ya no se pueden editar).
+export function getHistorialPreparacion(idToken: string, desde: string, hasta: string, tecnicoId?: number) {
+  const qs = new URLSearchParams({ desde, hasta, ...(tecnicoId ? { tecnicoId: String(tecnicoId) } : {}) });
+  return apiFetch<{ eventos: EventoHistorialPreparacion[] }>(`/api/deposito/preparacion/historial?${qs}`, idToken);
+}
+
+// Buscador de remitos: lo que llevó cada técnico, de cualquier día.
+export function getRemitos(idToken: string, f: { desde: string; hasta: string; tecnicoId?: number; q?: string }) {
+  const qs = new URLSearchParams({ desde: f.desde, hasta: f.hasta, ...(f.tecnicoId ? { tecnicoId: String(f.tecnicoId) } : {}), ...(f.q ? { q: f.q } : {}) });
+  return apiFetch<{ remitos: RemitoListado[] }>(`/api/deposito/remitos?${qs}`, idToken);
+}
+
+export function setPreparado(idToken: string, fecha: string, tecnicoId: number, preparado: boolean) {
+  return apiFetch<void>(`/api/deposito/preparacion/${fecha}/${tecnicoId}`, idToken, { method: 'PUT', body: { preparado } });
+}
+
+// ---- Stock de equipos con N° de serie, cargado a mano (el tipo sale de los primeros 4 dígitos de la serie) ----
+const qs = (o: Record<string, string | number | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== '') p.set(k, String(v));
+  const t = p.toString();
+  return t ? `?${t}` : '';
+};
+export const getStockResumen = (idToken: string) => apiFetch<ResumenStockEquipos>('/api/deposito/stock/resumen', idToken);
+export const getStockSeries = (idToken: string, f: { ubicacion?: UbicacionEquipo; tipo?: string; q?: string; pagina?: number; limite?: number }) =>
+  apiFetch<PaginaStock<EquipoStockItem>>(`/api/deposito/stock/series${qs(f)}`, idToken);
+export const getStockFicha = (idToken: string, serie: string) => apiFetch<FichaEquipo[]>(`/api/deposito/stock/ficha${qs({ serie })}`, idToken);
+export const getStockMovimientos = (idToken: string, f: { desde?: string; hasta?: string; tipo?: string; q?: string; pagina?: number; limite?: number }) =>
+  apiFetch<PaginaStock<MovimientoEquipo>>(`/api/deposito/stock/movimientos${qs(f)}`, idToken);
+// Carga la lista de series escaneadas o pegadas (hasta 500). Devuelve qué se cargó, qué ya existía y qué no parece una serie.
+export const cargarStockEquipos = (idToken: string, series: string[], referencia: string) =>
+  apiFetch<ResultadoCargaEquipos>('/api/deposito/stock/series', idToken, { method: 'POST', body: { series, referencia } });
+export const bajaStockEquipo = (idToken: string, serie: string, motivo: string) =>
+  apiFetch<void>('/api/deposito/stock/series/baja', idToken, { method: 'POST', body: { serie, motivo } });
+
+// Sensores, módulos y materiales (cargados a mano). El saldo lo calcula el servidor.
+export const getStockCantidad = (idToken: string) => apiFetch<{ saldos: SaldoCantidad[] }>('/api/deposito/stock/cantidad', idToken);
+export const getStockCantidadMovimientos = (idToken: string, f: { codigo?: string; limite?: number } = {}) =>
+  apiFetch<{ movimientos: MovimientoCantidad[] }>(`/api/deposito/stock/cantidad/movimientos${qs(f)}`, idToken);
+export const registrarStockCantidad = (
+  idToken: string,
+  body: { tipo: 'ingreso' | 'baja' | 'ajuste'; categoria: CategoriaStockCantidad; codigo: string; nombre: string; cantidad?: number; nuevoSaldo?: number; motivo?: string; referencia?: string },
+) => apiFetch<{ saldo: number; delta: number; advertencia: string | null }>('/api/deposito/stock/cantidad', idToken, { method: 'POST', body });
 
 export function listTechnicians(idToken: string) {
   return apiFetch<{ data: OdooTechnician[] }>('/api/calendar/technicians', idToken).then((r) => r.data);
@@ -426,10 +511,23 @@ export type PedidoFirmaPublico = {
   sentido: 'a_tecnico' | 'a_deposito';
   lineas: { nombre: string; cantidad: number; series: string[] }[];
   firmada: boolean;
+  // Solo remitos del depósito: día del remito y quién entrega.
+  remito?: { fecha: string; entrega: string } | null;
+  // Solo remitos libres y recibos: qué documento es, quién lo armó y quién tiene que firmar.
+  traspaso?: { tipo: 'remito' | 'recibo'; entrega: string; contraparte: string } | null;
 };
 
 export function crearPedidoFirma(idToken: string, body: PedidoFirmaInput) {
   return apiFetch<{ token: string; expiresAt: string }>('/api/firmas-transferencia', idToken, { method: 'POST', body });
+}
+
+// Remitos del depósito: cerrar el remito pidiendo la firma de quien lo recibe (devuelve el token del link) y ver la imagen de la firma.
+export function pedirFirmaRemito(idToken: string, fecha: string, tecnicoId: number) {
+  return apiFetch<{ token: string; expiresAt: string }>(`/api/deposito/preparacion/${fecha}/${tecnicoId}/firma`, idToken, { method: 'POST' });
+}
+
+export function getFirmaRemito(idToken: string, fecha: string, tecnicoId: number) {
+  return apiFetch<{ firma: string }>(`/api/deposito/remitos/${fecha}/${tecnicoId}/firma`, idToken);
 }
 
 export function getEstadoPedidoFirma(idToken: string, token: string) {
@@ -464,6 +562,56 @@ export function getPedidoFirmaPublico(token: string) {
   return publicFetch<PedidoFirmaPublico>(`/api/publico/firma-transferencia/${encodeURIComponent(token)}`);
 }
 
-export function firmarPedidoPublico(token: string, firma: string) {
-  return publicFetch<{ ok: true }>(`/api/publico/firma-transferencia/${encodeURIComponent(token)}`, { method: 'POST', body: { firma } });
+export function firmarPedidoPublico(token: string, firma: string, recibe?: { recibeNombre: string; recibeVinculo: string }) {
+  return publicFetch<{ ok: true }>(`/api/publico/firma-transferencia/${encodeURIComponent(token)}`, { method: 'POST', body: { firma, ...recibe } });
+}
+
+// ---- Remitos libres y recibos, laboratorio y mínimos de stock ----
+export const getTecnicosDeposito = (idToken: string) => apiFetch<{ tecnicos: TecnicoDeposito[] }>('/api/deposito/tecnicos', idToken);
+
+export const getTraspasos = (idToken: string, f: { tipo?: TipoTraspaso; estado?: 'borrador' | 'firmado'; q?: string; limite?: number } = {}) =>
+  apiFetch<{ traspasos: Traspaso[] }>(`/api/deposito/traspasos${qs(f)}`, idToken);
+export const crearTraspaso = (idToken: string, tipo: TipoTraspaso, body: TraspasoBody) =>
+  apiFetch<{ id: string }>('/api/deposito/traspasos', idToken, { method: 'POST', body: { tipo, ...body } });
+export const actualizarTraspaso = (idToken: string, id: string, body: TraspasoBody) => apiFetch<void>(`/api/deposito/traspasos/${id}`, idToken, { method: 'PUT', body });
+export const descartarTraspaso = (idToken: string, id: string) => apiFetch<void>(`/api/deposito/traspasos/${id}`, idToken, { method: 'DELETE' });
+export const pedirFirmaTraspaso = (idToken: string, id: string) => apiFetch<{ token: string; expiresAt: string }>(`/api/deposito/traspasos/${id}/firma`, idToken, { method: 'POST' });
+export const getFirmaTraspaso = (idToken: string, id: string) => apiFetch<{ firma: string }>(`/api/deposito/traspasos/${id}/firma`, idToken);
+export async function getTraspasoPdf(idToken: string, id: string): Promise<Blob> {
+  const res = await fetch(`${API_URL}/api/deposito/traspasos/${id}/pdf`, { headers: { Authorization: `Bearer ${idToken}` } });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error ?? res.statusText);
+  }
+  return res.blob();
+}
+
+export const putLabEstado = (idToken: string, serie: string, estado: EstadoLab, nota: string) =>
+  apiFetch<void>(`/api/deposito/stock/laboratorio/${encodeURIComponent(serie)}/estado`, idToken, { method: 'PUT', body: { estado, nota } });
+export const postLabADeposito = (idToken: string, serie: string) => apiFetch<void>(`/api/deposito/stock/laboratorio/${encodeURIComponent(serie)}/a-deposito`, idToken, { method: 'POST' });
+
+export const getMinimos = (idToken: string) => apiFetch<{ minimos: { codigo: string; minimo: number }[] }>('/api/deposito/stock/minimos', idToken);
+// minimo null = sacar la alerta de ese producto.
+export const fijarMinimo = (idToken: string, codigo: string, minimo: number | null) =>
+  apiFetch<void>(`/api/deposito/stock/minimos/${encodeURIComponent(codigo)}`, idToken, { method: 'PUT', body: { minimo } });
+
+// ---- Firma de una conformidad por link (página pública para el celular del cliente) ----
+export interface FirmaConformidadPublica {
+  fase: 'pre' | 'post';
+  venceAt: string;
+  cliente: string;
+  matricula: string;
+  tecnico: string;
+  resumen: Record<string, unknown>;
+}
+
+export function getFirmaConformidadPublica(token: string) {
+  return publicFetch<FirmaConformidadPublica>(`/api/publico/firma-conformidad/${encodeURIComponent(token)}`);
+}
+
+export function firmarConformidadPublica(
+  token: string,
+  body: { nombreFirmante: string; dniFirmante: string; cargoFirmante: string; satisfaccion?: 'satisfecho' | 'insatisfecho'; motivo?: string; firma: string },
+) {
+  return publicFetch<{ ok: true }>(`/api/publico/firma-conformidad/${encodeURIComponent(token)}`, { method: 'POST', body });
 }

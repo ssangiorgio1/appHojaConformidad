@@ -1,7 +1,122 @@
-import type { Checklist, Equipo, SatisfaccionFirma, TipoServicio, MotivoIntervencion, CambioEquipoRazon, ActualizacionSobre, AccionElemento, DetalleElementoIntervenido, DispositivoAccion, UnidadNoRevisable, EquipoNoEncontrado } from '@wara/shared';
+import type { Checklist, Equipo, SatisfaccionFirma, TipoServicio, MotivoIntervencion, CambioEquipoRazon, ActualizacionSobre, AccionElemento, DetalleElementoIntervenido, DispositivoAccion, UnidadNoRevisable } from '@wara/shared';
 
 // Mirrors api/src/models/Usuario.ts
-export type UsuarioRole = 'tecnico' | 'admin' | 'superadmin' | 'coordinacion' | 'mesa_ayuda';
+export type UsuarioRole = 'tecnico' | 'admin' | 'superadmin' | 'coordinacion' | 'mesa_ayuda' | 'inventario';
+
+// Preparación del depósito (api/src/services/preparacion.ts): lo coordinado en Odoo, por día y técnico.
+export interface ItemPreparar {
+  clave: string;
+  label: string;
+  cantidad: number;
+  nota?: string;
+}
+
+export interface UnidadPreparar {
+  id: number;
+  nombre: string;
+  tecnicos: string[];
+  ubicacion: string | null;
+  descripcion: string | null;
+  productos: { label: string; cantidad: number | null }[];
+  instalar: ItemPreparar[];
+  retirar: ItemPreparar[];
+  avisos: string[];
+  sinProducto: boolean;
+  sinDatos: boolean;
+}
+
+// Carga manual del depósito (api/src/models/PreparacionCarga.ts): lo que lleva el técnico ese día (equipos, pantallas, sensores, módulos y materiales).
+export type CategoriaItemCarga = 'equipo' | 'pantalla' | 'sensor_modulo';
+export interface ItemCarga {
+  categoria: CategoriaItemCarga;
+  codigo: string;
+  nombre: string;
+  cantidad: number;
+  serie?: string;
+}
+export interface MaterialCarga {
+  codigo: string;
+  nombre: string;
+  cantidad: number;
+}
+// El remito del técnico para ese día: una sola lista (no repartida entre las unidades). `sinCarga`: "no lleva nada".
+export interface CargaPreparacion {
+  sinCarga: boolean;
+  items: ItemCarga[];
+  materiales: MaterialCarga[];
+}
+
+export interface TareaPreparar {
+  id: number;
+  titulo: string;
+  tipoServicio: string | null;
+  cliente: string | null;
+  descripcion: string | null;
+  inicio: string;
+  fin: string | null;
+  etapa: string | null;
+  odooUrl: string;
+  asignadoTarea: string | null;
+  ticket: { id: number; label: string; asignado: string | null } | null;
+  unidades: UnidadPreparar[];
+}
+
+// Un asiento del historial del remito (api/src/models/PreparacionHistorial.ts): se guardó el remito, se marcó "preparado" o se quitó la marca.
+// Remito firmado y cerrado (api/src/models/RemitoFirmado.ts): quién entregó (guardó y cerró), quién recibió y firmó, y cuándo.
+export type VinculoRecibe = 'tecnico' | 'cliente' | 'laboratorio' | 'otro';
+export const VINCULO_RECIBE_LABEL: Record<VinculoRecibe, string> = { tecnico: 'Técnico', cliente: 'Cliente', laboratorio: 'Laboratorio', otro: 'Otro' };
+export interface DatosFirmaRemito {
+  // 'R-000001'; null/ausente en remitos firmados antes de que existiera la numeración.
+  numero?: string | null;
+  // true = el stock ya se movió con este remito; false = quedó algo sin mover (revisar); null/ausente = remito anterior al control de stock.
+  stockActualizado?: boolean | null;
+  entrega: string;
+  recibe: string;
+  vinculo: VinculoRecibe;
+  at: string;
+}
+
+export interface EventoPreparacion {
+  tipo: 'remito' | 'preparado' | 'marca_quitada' | 'firmado';
+  por: string;
+  at: string;
+  motivo: string;
+  resumen: string;
+  carga: CargaPreparacion | null;
+}
+export interface EventoHistorialPreparacion extends EventoPreparacion {
+  fecha: string;
+  tecnicoId: number;
+  tecnico: string;
+}
+
+export interface TecnicoDiaPreparacion {
+  fecha: string;
+  tecnicoId: number | null;
+  tecnico: string;
+  unidades: number;
+  sinProducto: number;
+  totalInstalar: ItemPreparar[];
+  totalRetirar: ItemPreparar[];
+  tareas: TareaPreparar[];
+  firma: string;
+  preparado: { por: string; at: string } | null;
+  cambioDesdePreparado: boolean;
+  carga: (CargaPreparacion & { por: string; at: string }) | null;
+  // Hasta cuándo se puede editar el remito de este día y si todavía se puede; ausentes en respuestas de una API anterior (se toma como editable).
+  editable?: boolean;
+  editableHasta?: string;
+  // Remito firmado = cerrado (no se puede modificar). null / ausente = borrador o sin remito.
+  firmado?: DatosFirmaRemito | null;
+  historial?: EventoPreparacion[];
+}
+
+export interface RespuestaPreparacion {
+  dias: TecnicoDiaPreparacion[];
+  generado: string;
+  // Cuándo se leyó Odoo por última vez (la API puede responder con lo guardado). Ausente en respuestas de una API anterior.
+  odooAt?: string;
+}
 
 // Viaje abierto (en camino / en sitio) que nadie cerró — ver api/src/controllers/visitasAbiertas.controller.ts.
 export interface VisitaAbierta {
@@ -76,6 +191,13 @@ export interface Firma {
   satisfaccion?: SatisfaccionFirma | null;
   motivo?: string;
   clienteAusente?: boolean;
+  nombreFirmante?: string;
+  dniFirmante?: string;
+  cargoFirmante?: string;
+  // Firma pedida por link al celular del cliente: hecha (remota), esperando (linkEnEspera) o vencida sin firma (linkVencido).
+  remota?: { via: 'link' };
+  linkEnEspera?: boolean;
+  linkVencido?: { venceAt: string };
 }
 
 export interface AltaCheck {
@@ -177,8 +299,9 @@ export interface ConformidadDoc {
   ubicacionEquipo?: string;
   // Desinstalación de una unidad destruida, chocada o incendiada: se salteó el checklist (ver UnidadNoRevisable en @wara/shared).
   unidadNoRevisable?: UnidadNoRevisable | null;
+  // Acta de equipo no encontrado (extravío): se fue a intervenir el equipo y no estaba; PRE y POST vacíos.
+  extravioEquipo?: { detalle: string; equipo?: { modelo: string; imei: string } } | null;
   // Desinstalación: el cliente avisó que ya habían desinstalado el equipo y no lo encuentra o lo perdió.
-  equipoNoEncontrado?: EquipoNoEncontrado | null;
   cambioEquipoRazon?: CambioEquipoRazon | null;
   cambioEquipoRazonDetalle?: string;
   // Intervención que además instala un sensor o módulo (ver ocultaCambioEquipoEnPdf en @wara/shared).
@@ -208,6 +331,8 @@ export interface ConformidadDoc {
   // Verificación del equipo en el paso de control de la PWA. `avanzoBajoResponsabilidad`: el técnico avanzó igual
   // con el equipo sin confirmar. null/ausente = hoja anterior a este dato.
   verificacionEquipo?: VerificacionEquipo | null;
+  // Auditoría de equipo contra bo3: 'no_coincide' = el equipo cargado figura en otra unidad (o la unidad tiene otro equipo).
+  validacionUnidad?: { estado: 'coincide' | 'no_coincide' | 'sin_unidad'; detalle: string; at?: string | null } | null;
   // Set once the app has generated and uploaded the PDF report (see
   // mobile/src/sync/sync.ts) — null until then, e.g. for borrador_pre records.
   pdfReporte: { url: string; key: string } | null;
@@ -596,4 +721,144 @@ export interface GraficasEquipo {
     combustible2: PuntoGrafica[];
     combustible3: PuntoGrafica[];
   };
+}
+
+// ---- Stock de equipos con N° de serie, cargado a mano (api/src/models/EquipoStock.ts y EquipoStockMovimiento.ts) ----
+export type UbicacionEquipo = 'deposito' | 'tecnico' | 'laboratorio' | 'cliente' | 'instalado' | 'baja';
+export interface LugarEquipo {
+  tipo: UbicacionEquipo | 'externo';
+  tecnicoOdooId?: number;
+  tecnicoNombre?: string;
+  // Cliente o persona del laboratorio que recibió.
+  nombre?: string;
+}
+export interface ResumenStockEquipos {
+  deposito: number;
+  laboratorio: number;
+  enTecnicos: number;
+  instalados: number;
+  bajas: number;
+  depositoPorTipo: { tipo: string; nombre: string; cantidad: number }[];
+  ultimoMovimientoAt: string | null;
+}
+export interface EquipoStockItem {
+  id: string;
+  serie: string;
+  tipo: string;
+  tipoNombre: string;
+  prefijo: string;
+  ubicacion: LugarEquipo;
+  ubicacionTexto: string;
+  desde: string;
+  // Solo en el laboratorio: en qué paso de la revisión está y la nota.
+  estadoLab?: EstadoLab | null;
+  notaLab?: string;
+}
+export type EstadoLab = 'en_revision' | 'en_reparacion' | 'listo';
+export const ESTADO_LAB_LABEL: Record<EstadoLab, string> = { en_revision: 'En revisión', en_reparacion: 'En reparación', listo: 'Listo (probado)' };
+export interface MovimientoEquipo {
+  id: string;
+  tipo: 'ingreso' | 'baja' | 'entrega' | 'devolucion' | 'laboratorio' | 'instalacion';
+  serie: string;
+  tipoEquipo: string;
+  origen: LugarEquipo;
+  destino: LugarEquipo;
+  motivo: string;
+  referencia: string;
+  por: string;
+  at: string;
+}
+export interface FichaEquipo extends EquipoStockItem {
+  movimientos: MovimientoEquipo[];
+}
+export interface PaginaStock<T> {
+  total: number;
+  pagina: number;
+  limite: number;
+  items: T[];
+}
+export interface ResultadoCargaEquipos {
+  cargados: { serie: string; tipo: string }[];
+  reingresados: string[];
+  yaExistian: { serie: string; donde: string }[];
+  repetidas: string[];
+  invalidas: string[];
+  sinReconocer: string[];
+}
+
+// Stock por cantidad del depósito (sensores, módulos y materiales), cargado a mano: api/src/models/StockCantidadMovimiento.ts.
+export type CategoriaStockCantidad = 'sensor_modulo' | 'material';
+export interface SaldoCantidad {
+  categoria: CategoriaStockCantidad;
+  codigo: string;
+  nombre: string;
+  saldo: number;
+  movimientos: number;
+  ultimoAt: string;
+}
+export interface MovimientoCantidad {
+  id: string;
+  at: string;
+  categoria: CategoriaStockCantidad;
+  codigo: string;
+  nombre: string;
+  // 'entrega' = salió con un remito firmado (la referencia es el N° de remito).
+  tipo: 'ingreso' | 'baja' | 'ajuste' | 'entrega' | 'devolucion';
+  cantidad: number;
+  saldoDespues: number;
+  motivo: string;
+  referencia: string;
+  por: string;
+}
+
+// Remito hecho (api/src/services/preparacion.service.ts › listarRemitos): lo que llevó un técnico un día, con sus versiones.
+export interface RemitoListado {
+  fecha: string;
+  tecnicoId: number;
+  tecnico: string;
+  carga: CargaPreparacion;
+  resumen: string;
+  preparado: { por: string; at: string } | null;
+  // 'firmado' = cerrado por la firma de quien lo recibió; 'borrador' = guardado pero sin firmar. Ausentes en respuestas de una API anterior.
+  estado?: 'borrador' | 'firmado';
+  firmado?: DatosFirmaRemito | null;
+  guardadoPor?: string;
+  ultimoCambio: { por: string; at: string };
+  versiones: EventoPreparacion[];
+}
+
+
+// ---- Remitos libres y recibos del depósito (api/src/models/Traspaso.ts) ----
+export type TipoTraspaso = 'remito' | 'recibo';
+export interface ContraparteTraspaso {
+  tipo: 'tecnico' | 'cliente' | 'laboratorio';
+  tecnicoOdooId?: number | null;
+  nombre: string;
+}
+export interface Traspaso {
+  id: string;
+  tipo: TipoTraspaso;
+  estado: 'borrador' | 'firmado';
+  // 'R-000001' / 'RC-000001' al firmar; null en el borrador.
+  numero: string | null;
+  contraparte: ContraparteTraspaso;
+  destinoEquipos: 'deposito' | 'laboratorio';
+  carga: CargaPreparacion;
+  notas: string;
+  creadoPorNombre: string;
+  creadoAt: string;
+  firmado: { nombre: string; vinculo: VinculoRecibe; at: string } | null;
+  stockActualizado: boolean | null;
+  stockErrores: string[];
+}
+export interface TraspasoBody {
+  contraparte: ContraparteTraspaso;
+  destinoEquipos: 'deposito' | 'laboratorio';
+  carga: CargaPreparacion;
+  notas: string;
+}
+export const TIPO_CONTRAPARTE_LABEL: Record<ContraparteTraspaso['tipo'], string> = { tecnico: 'Técnico', cliente: 'Cliente', laboratorio: 'Laboratorio' };
+export interface TecnicoDeposito {
+  odooId: number;
+  nombre: string;
 }

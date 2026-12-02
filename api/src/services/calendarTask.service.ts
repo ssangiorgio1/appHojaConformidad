@@ -68,7 +68,7 @@ import { companerosDeTarea, idsCompanerosDeTarea, nombresCompaneros } from './co
 const nombresUsuarios = new Map<number, { nombre: string; at: number }>();
 const NOMBRES_TTL_MS = 30 * 60_000;
 
-async function nombresDeUsuarios(ids: number[]): Promise<Map<number, string>> {
+export async function nombresDeUsuarios(ids: number[]): Promise<Map<number, string>> {
   const ahora = Date.now();
   const faltan = ids.filter((id) => {
     const c = nombresUsuarios.get(id);

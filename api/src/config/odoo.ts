@@ -23,6 +23,27 @@ async function jsonRpc(service: string, method: string, args: unknown[]): Promis
   return data.result;
 }
 
+// Con ODOO_SOLO_LECTURA=1 la API no puede escribir en Odoo: solo pasan estos métodos de lectura. Es una lista de permitidos (no de
+// prohibidos), así un método de escritura que no se nos ocurrió también se frena. Los métodos de tipo `action_*`, `message_post`,
+// `create`, `write`, `unlink`, `copy`, etc. fallan acá, antes de salir hacia Odoo.
+export const METODOS_DE_LECTURA = new Set([
+  'read',
+  'search',
+  'search_read',
+  'search_count',
+  'fields_get',
+  'name_get',
+  'name_search',
+  'read_group',
+  'check_access_rights',
+]);
+
+export function asegurarLectura(model: string, method: string, soloLectura: boolean = env.ODOO_SOLO_LECTURA): void {
+  if (soloLectura && !METODOS_DE_LECTURA.has(method)) {
+    throw new Error(`Odoo en solo lectura (ODOO_SOLO_LECTURA=1): ${model}.${method} no está permitido.`);
+  }
+}
+
 // The uid for a given api key doesn't change between requests — cache it in
 // memory instead of re-authenticating on every call. If the key is revoked
 // or a call fails for an auth-shaped reason, the caller clears this so the
@@ -65,6 +86,7 @@ export async function executeKwAsCredentials(
   args: unknown[] = [],
   kwargs: Record<string, unknown> = {},
 ): Promise<unknown> {
+  asegurarLectura(model, method);
   const uid = await authenticateOdooCredentials(login, password);
   const context = { lang: 'es_AR', ...(kwargs.context as Record<string, unknown> | undefined) };
   return jsonRpc('object', 'execute_kw', [env.ODOO_DB, uid, password, model, method, args, { ...kwargs, context }]);
@@ -76,6 +98,7 @@ export async function executeKw(
   args: unknown[] = [],
   kwargs: Record<string, unknown> = {},
 ): Promise<unknown> {
+  asegurarLectura(model, method);
   const uid = await getUid();
   const context = { lang: 'es_AR', ...(kwargs.context as Record<string, unknown> | undefined) };
   try {

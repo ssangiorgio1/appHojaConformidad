@@ -354,7 +354,7 @@ export default function ConformidadDetailPage() {
             )}
 
             <div className="mt-4">
-              <div className="mb-2 text-xs font-extrabold text-muted">{c?.tipoServicio === 'reparacion' && fase === 'post' ? 'Intervención realizada (no figura en el PDF)' : 'Observaciones'}</div>
+              <div className="mb-2 text-xs font-extrabold text-muted">{c?.tipoServicio === 'reparacion' && fase === 'post' ? 'Intervención realizada (no figura en el PDF)' : fase === 'post' ? 'Observaciones (no figuran en el PDF)' : 'Observaciones (figuran en el PDF del cliente)'}</div>
               <div className="rounded-md bg-surface p-3.5 text-[12.5px] font-medium leading-relaxed shadow-inset">
                 {phase?.observaciones || 'Sin observaciones.'}
               </div>
@@ -434,7 +434,7 @@ export default function ConformidadDetailPage() {
               {phase?.firma?.url ? (
                 <Badge tone="neutral">
                   <IconLock />
-                  Firmada
+                  {phase.firma.remota ? 'Firmada por link' : 'Firmada'}
                 </Badge>
               ) : (
                 <Badge tone="bad">
@@ -448,7 +448,27 @@ export default function ConformidadDetailPage() {
               <img src={phase.firma.url} alt="Firma" className="h-[100px] w-full rounded-sm object-contain shadow-inset" />
             ) : (
               <div className="flex h-[100px] items-center justify-center rounded-sm text-xs font-semibold text-muted shadow-inset">
-                {phase?.firma?.clienteAusente ? 'Cliente ausente' : 'Sin firmar todavía'}
+                {phase?.firma?.linkVencido
+                  ? 'Cliente ausente: se iba a firmar por link pero expiró por inactividad'
+                  : phase?.firma?.linkEnEspera
+                    ? 'Firma pendiente: se envió el link al cliente'
+                    : phase?.firma?.clienteAusente
+                      ? 'Cliente ausente'
+                      : 'Sin firmar todavía'}
+              </div>
+            )}
+            {phase?.firma?.remota && (
+              <div className="mt-3 text-right text-[12.5px] font-semibold text-muted">
+                Firmada a distancia, por link, desde el celular del cliente
+                {phase.firma.nombreFirmante ? ` · ${phase.firma.nombreFirmante}` : ''}
+                {phase.firma.dniFirmante ? ` · DNI ${phase.firma.dniFirmante}` : ''}
+                {phase.firma.cargoFirmante ? ` · ${phase.firma.cargoFirmante}` : ''}
+              </div>
+            )}
+            {phase?.firma?.linkVencido && (
+              <div className="mt-3 flex flex-col items-end gap-1">
+                <Badge tone="bad">Link vencido sin firma</Badge>
+                <div className="text-[11.5px] font-semibold text-muted">Venció el {formatIsoDateTime(phase.firma.linkVencido.venceAt)}</div>
               </div>
             )}
             {phase?.firma?.clienteAusente && (

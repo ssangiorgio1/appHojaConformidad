@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
+import { firmaPublicaFirmaLimiter, firmaPublicaLecturaLimiter } from '../middleware/rateLimit.middleware.js';
 import { createFirmaTransferenciaSchema, firmarTransferenciaSchema } from '../schemas/firmaTransferencia.schema.js';
 import { crearPedidoFirma, estadoPedidoFirma, firmarPedido, verPedidoFirma } from '../controllers/firmaTransferencia.controller.js';
 
@@ -12,5 +13,5 @@ firmaTransferenciaRouter.get('/:token', estadoPedidoFirma);
 
 // Celular del técnico: sin login, el acceso es el token del link (32 caracteres al azar, un solo uso, vence en 12 h).
 export const firmaTransferenciaPublicaRouter = Router();
-firmaTransferenciaPublicaRouter.get('/:token', verPedidoFirma);
-firmaTransferenciaPublicaRouter.post('/:token', validate(firmarTransferenciaSchema, 'body'), firmarPedido);
+firmaTransferenciaPublicaRouter.get('/:token', firmaPublicaLecturaLimiter, verPedidoFirma);
+firmaTransferenciaPublicaRouter.post('/:token', firmaPublicaFirmaLimiter, validate(firmarTransferenciaSchema, 'body'), firmarPedido);
