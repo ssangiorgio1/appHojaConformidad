@@ -30,6 +30,15 @@ describe('evaluarEquipoUnidad', () => {
   it('equipo sin unidad en bo3 no es discrepancia', () => {
     expect(evaluarEquipoUnidad({ ...base, modo: 'mismo_equipo', delEquipo: [], deLaUnidad: [] }).estado).toBe('sin_unidad');
   });
+  it('matrícula compuesta "interno (patente)": el equipo de esa misma unidad coincide', () => {
+    const u = { nombre: 'L700-022', matricula: 'OBS928', clienteNombre: 'DICETOURS SRL', equipoId: 1 };
+    const r = evaluarEquipoUnidad({ ...base, matricula: '700-022 (OBS928)', modo: 'mismo_equipo', delEquipo: [u], deLaUnidad: [u] });
+    expect(r.estado).toBe('coincide');
+  });
+  it('matrícula compuesta: si el equipo está en una unidad distinta sigue avisando', () => {
+    const r = evaluarEquipoUnidad({ ...base, matricula: '700-022 (OBS928)', modo: 'mismo_equipo', delEquipo: [ajena], deLaUnidad: [] });
+    expect(r.estado).toBe('no_coincide');
+  });
   it('sin patente no valida', () => {
     expect(evaluarEquipoUnidad({ ...base, matricula: '', modo: 'mismo_equipo', delEquipo: [ajena], deLaUnidad: [] }).estado).toBe('sin_unidad');
   });

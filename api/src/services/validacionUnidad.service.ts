@@ -29,9 +29,16 @@ function compacta(s: string | null | undefined): string {
   return (s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
+// La matrícula de la hoja a veces es compuesta: "700-022 (OBS928)" = interno + patente. Se prueba el texto entero y cada
+// parte por separado, para no marcar como "otra unidad" a la que es la misma.
+export function partesMatricula(matricula: string): string[] {
+  const partes = [matricula, ...matricula.split(/[()/,]/)].map((p) => p.trim()).filter((p) => compacta(p).length >= 4);
+  return [...new Set(partes)];
+}
+
 // La unidad es la de la patente si su matrícula coincide, o si el nombre (texto libre del cliente) la contiene.
-function esLaUnidad(u: UnidadFlota, patente: string): boolean {
-  return compacta(u.matricula) === patente || (patente.length >= 5 && compacta(u.nombre).includes(patente));
+function esLaUnidad(u: UnidadFlota, patentes: string[]): boolean {
+  return patentes.some((p) => compacta(u.matricula) === p || (p.length >= 5 && compacta(u.nombre).includes(p)));
 }
 
 function describir(u: UnidadFlota, incluirCliente: boolean): string {
@@ -52,8 +59,9 @@ export function evaluarEquipoUnidad(args: {
   const { equipoId, modo, delEquipo, deLaUnidad, incluirCliente } = args;
   const patente = compacta(args.matricula);
   if (!patente) return { estado: 'sin_unidad', detalle: '' };
+  const patentes = partesMatricula(args.matricula).map(compacta);
 
-  const enOtra = delEquipo.filter((u) => !esLaUnidad(u, patente));
+  const enOtra = delEquipo.filter((u) => !esLaUnidad(u, patentes));
   if (delEquipo.length > 0 && enOtra.length === delEquipo.length) {
     return {
       estado: 'no_coincide',
@@ -85,7 +93,7 @@ export async function validarEquipoUnidad(args: {
   const campos = { equipoId: 1, nombre: 1, matricula: 1, clienteNombre: 1 };
   const [delEquipo, porMatricula] = await Promise.all([
     FlotaUnidadModel.find({ equipoId: args.equipoId, movilBaja: false, clienteBaja: { $ne: true } }, campos).lean(),
-    FlotaUnidadModel.find({ matricula: matriculaRegex(args.matricula), equipoId: { $ne: null }, movilBaja: false, clienteBaja: { $ne: true } }, campos).lean(),
+    FlotaUnidadModel.find({ matricula: { $in: partesMatricula(args.matricula).map(matriculaRegex) }, equipoId: { $ne: null }, movilBaja: false, clienteBaja: { $ne: true } }, campos).lean(),
   ]);
   return evaluarEquipoUnidad({ ...args, delEquipo, deLaUnidad: porMatricula });
 }
