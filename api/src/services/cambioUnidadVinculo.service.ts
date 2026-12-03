@@ -1,6 +1,7 @@
 import { ConformidadModel } from '../models/Conformidad.js';
 import { RetiroEquipoModel } from '../models/RetiroEquipo.js';
 import { SubtareaIncidenciaModel } from '../models/SubtareaIncidencia.js';
+import { UsuarioModel } from '../models/Usuario.js';
 
 // Cambio de unidad en el que el cliente desinstaló el equipo y lo entregó (acta de retiro/entrega) y el técnico lo instala en otra unidad:
 // la unidad vieja queda con un ACTA y la nueva con una HOJA (`cambioUnidad.desdeRetiro.clientId` = `clientId` del acta). Para que en el
@@ -16,6 +17,9 @@ export interface IncidenciaResumen {
   propuestaFin: string | null;
   motivoRechazo: string;
   motivoCancelacion: string;
+  // Solo si está cancelada: quién (nombre o email) y cuándo; null si no.
+  canceladaPor: string | null;
+  canceladaAt: string | null;
 }
 
 export interface DestinoResumen {
@@ -61,11 +65,15 @@ type IncidenciaDoc = {
   propuestaFin?: Date | null;
   motivoRechazo?: string;
   motivoCancelacion?: string;
+  resueltaPor?: unknown;
+  resueltaAt?: Date | null;
   createdAt?: Date;
 };
 
-export function resumirIncidencia(i: IncidenciaDoc | null): IncidenciaResumen | null {
+// `canceladaPor` es el nombre/email ya resuelto de quien canceló (se busca aparte, por lote).
+export function resumirIncidencia(i: IncidenciaDoc | null, canceladaPor: string | null = null): IncidenciaResumen | null {
   if (!i) return null;
+  const cancelada = i.estado === 'cancelada';
   return {
     tipo: i.tipo ?? 'no_encontrada',
     estado: i.estado ?? 'pendiente_reprogramar',
@@ -75,22 +83,39 @@ export function resumirIncidencia(i: IncidenciaDoc | null): IncidenciaResumen | 
     propuestaFin: iso(i.propuestaFin),
     motivoRechazo: i.motivoRechazo ?? '',
     motivoCancelacion: i.motivoCancelacion ?? '',
+    canceladaPor: cancelada ? canceladaPor : null,
+    canceladaAt: cancelada ? iso(i.resueltaAt) : null,
   };
 }
 
-async function incidenciasPorSubtarea(subtareaIds: number[]): Promise<Map<number, IncidenciaDoc>> {
+type IncidenciaConQuien = IncidenciaDoc & { canceladaPorNombre: string | null };
+
+async function incidenciasPorSubtarea(subtareaIds: number[]): Promise<Map<number, IncidenciaConQuien>> {
   const ids = [...new Set(subtareaIds)];
   if (ids.length === 0) return new Map();
   const docs = (await SubtareaIncidenciaModel.find({ subtareaOdooId: { $in: ids } }).lean()) as unknown as IncidenciaDoc[];
   const porId = new Map<number, IncidenciaDoc[]>();
   for (const d of docs) porId.set(d.subtareaOdooId, [...(porId.get(d.subtareaOdooId) ?? []), d]);
-  const ultimas = new Map<number, IncidenciaDoc>();
+  const elegidas: Array<[number, IncidenciaDoc]> = [];
   for (const [id, lista] of porId) {
     const u = ultimaIncidencia(lista);
-    if (u) ultimas.set(id, u);
+    if (u) elegidas.push([id, u]);
+  }
+  // Una sola consulta de usuarios para todas las canceladas del lote.
+  const quienIds = [...new Set(elegidas.filter(([, u]) => u.estado === 'cancelada' && u.resueltaPor).map(([, u]) => String(u.resueltaPor)))];
+  const nombres = new Map<string, string>();
+  if (quienIds.length > 0) {
+    const usuarios = (await UsuarioModel.find({ _id: { $in: quienIds } }, { nombre: 1, email: 1 }).lean()) as unknown as Array<{ _id: unknown; nombre?: string; email?: string }>;
+    for (const u of usuarios) nombres.set(String(u._id), u.nombre || u.email || '');
+  }
+  const ultimas = new Map<number, IncidenciaConQuien>();
+  for (const [id, u] of elegidas) {
+    ultimas.set(id, { ...u, canceladaPorNombre: u.resueltaPor ? nombres.get(String(u.resueltaPor)) || null : null });
   }
   return ultimas;
 }
+
+const resumirConQuien = (i: IncidenciaConQuien | null): IncidenciaResumen | null => resumirIncidencia(i, i?.canceladaPorNombre ?? null);
 
 // Para el listado de actas: la hoja de la unidad nueva de cada acta (por `clientId` del acta).
 export async function destinosDeActas(clientIds: string[]): Promise<Map<string, DestinoResumen>> {
@@ -123,7 +148,7 @@ export async function destinosDeActas(clientIds: string[]): Promise<Map<string, 
       status: h.status ?? '',
       fecha: h.fecha ?? '',
       subtareaOdooId: subtareaId,
-      incidencia: subtareaId != null ? resumirIncidencia(incidencias.get(subtareaId) ?? null) : null,
+      incidencia: subtareaId != null ? resumirConQuien(incidencias.get(subtareaId) ?? null) : null,
     });
   }
   return salida;
@@ -148,7 +173,7 @@ export async function vinculoDeHojaDestino(
     tareaOdooId?: number | null;
   } | null;
   const subtareaId = hoja.subtareaOdoo?.id;
-  const incidencia = typeof subtareaId === 'number' ? resumirIncidencia((await incidenciasPorSubtarea([subtareaId])).get(subtareaId) ?? null) : null;
+  const incidencia = typeof subtareaId === 'number' ? resumirConQuien((await incidenciasPorSubtarea([subtareaId])).get(subtareaId) ?? null) : null;
   return {
     actaOrigen: acta
       ? {

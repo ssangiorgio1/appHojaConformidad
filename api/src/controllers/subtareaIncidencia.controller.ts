@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { HttpError } from '../middleware/error.middleware.js';
 import { SubtareaIncidenciaModel } from '../models/SubtareaIncidencia.js';
 import { UsuarioModel } from '../models/Usuario.js';
+import { audit } from '../services/audit.service.js';
 import { VisitaNotificacionModel } from '../models/VisitaNotificacion.js';
 import { clasificarLlegada, constanciaYaEnviada, enviaConstanciaAlReportar } from '../services/clasificarIncidencia.js';
 import { IncidenciaDestinatarioModel } from '../models/IncidenciaDestinatario.js';
@@ -23,6 +24,16 @@ import {
   moveParentDateIfSafe,
   verificarTareaCoincide,
 } from '../services/calendarTask.service.js';
+import {
+  estadosDesdeLosQuePuedeCancelarse,
+  estadosDesdeLosQuePuedeRechazarse,
+  MENSAJE_CANCELADA_NO_SE_REPROGRAMA,
+  mensajeNoSePuedeCancelar,
+  mensajeNoSePuedeRechazar,
+  puedeCancelarse,
+  puedeRechazarse,
+  puedeReprogramarse,
+} from '../services/transicionIncidencia.js';
 import type {
   CreateSubtareaIncidenciaInput,
   ListSubtareaIncidenciasQuery,
@@ -295,7 +306,8 @@ export const listSubtareaIncidencias = asyncHandler(async (req: Request, res: Re
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(query.pageSize)
-      .populate('tecnicoId', 'nombre email'),
+      .populate('tecnicoId', 'nombre email')
+      .populate('resueltaPor', 'nombre email'),
     SubtareaIncidenciaModel.countDocuments(filter),
   ]);
 
@@ -333,13 +345,15 @@ export const resolveSubtareaIncidencia = asyncHandler(async (req: Request, res: 
   // incidencia queda para reprogramar por el camino de siempre. Lo decide coordinación, no mesa de ayuda.
   if (body.estado === 'rechazada') {
     if (!REPROGRAMAR_ROLES.has(req.user!.role)) throw new HttpError(403, 'Tu rol no puede responder propuestas de reprogramación.');
-    if (incidencia.estado !== 'propuesta_pendiente') throw new HttpError(409, 'La incidencia no tiene una propuesta pendiente.');
-    incidencia.estado = 'rechazada';
-    incidencia.motivoRechazo = body.motivoRechazo ?? '';
-    incidencia.resueltaPor = req.user!.usuarioId;
-    incidencia.resueltaAt = new Date();
-    await incidencia.save();
-    res.json(incidencia.toObject());
+    if (!puedeRechazarse(incidencia.estado)) throw new HttpError(409, mensajeNoSePuedeRechazar());
+    // Atómico: el filtro por estado hace que, si dos coordinadores responden a la vez, solo uno gane.
+    const rechazada = await SubtareaIncidenciaModel.findOneAndUpdate(
+      { _id: incidencia._id, estado: { $in: estadosDesdeLosQuePuedeRechazarse } },
+      { $set: { estado: 'rechazada', motivoRechazo: body.motivoRechazo ?? '', resueltaPor: req.user!.usuarioId, resueltaAt: new Date() } },
+      { new: true },
+    );
+    if (!rechazada) throw new HttpError(409, mensajeNoSePuedeRechazar());
+    res.json(rechazada.toObject());
     return;
   }
 
@@ -347,17 +361,36 @@ export const resolveSubtareaIncidencia = asyncHandler(async (req: Request, res: 
   // unidad: cuando la tenga será otro servicio). Solo guarda la causa: no mueve nada en Odoo ni genera PDF. Lo decide coordinación o admin.
   if (body.estado === 'cancelada') {
     if (!REPROGRAMAR_ROLES.has(req.user!.role)) throw new HttpError(403, 'Tu rol no puede cancelar una reprogramación.');
-    if (incidencia.estado === 'reprogramada' || incidencia.estado === 'cancelada') {
-      throw new HttpError(409, incidencia.estado === 'cancelada' ? 'La incidencia ya está cancelada.' : 'La incidencia ya se reprogramó.');
+    if (!puedeCancelarse(incidencia.estado)) throw new HttpError(409, mensajeNoSePuedeCancelar(incidencia.estado));
+    const estadoAnterior = incidencia.estado;
+    // Atómico: el filtro por estado evita pisar a otro coordinador que resolvió la incidencia entre la lectura y la escritura.
+    const cancelada = await SubtareaIncidenciaModel.findOneAndUpdate(
+      { _id: incidencia._id, estado: { $in: estadosDesdeLosQuePuedeCancelarse } },
+      { $set: { estado: 'cancelada', motivoCancelacion: body.motivoCancelacion ?? '', resueltaPor: req.user!.usuarioId, resueltaAt: new Date() } },
+      { new: true },
+    );
+    if (!cancelada) {
+      // Cambió de estado entre la lectura y el guardado: se relee solo para dar el mensaje correcto.
+      const actual = await SubtareaIncidenciaModel.findById(incidencia._id).select('estado');
+      throw new HttpError(409, mensajeNoSePuedeCancelar(actual?.estado ?? ''));
     }
-    incidencia.estado = 'cancelada';
-    incidencia.motivoCancelacion = body.motivoCancelacion ?? '';
-    incidencia.resueltaPor = req.user!.usuarioId;
-    incidencia.resueltaAt = new Date();
-    await incidencia.save();
-    res.json(incidencia.toObject());
+    // audit() es best-effort por dentro (atrapa y loguea), no puede tumbar la cancelación.
+    await audit(req, 'incidencia.cancelar', String(cancelada._id), {
+      subtareaOdooId: cancelada.subtareaOdooId,
+      tareaOdooId: cancelada.tareaOdooId,
+      subtareaNombre: cancelada.subtareaNombre,
+      tipo: cancelada.tipo,
+      estadoAnterior,
+      motivoCancelacion: cancelada.motivoCancelacion,
+    });
+    res.json(cancelada.toObject());
     return;
   }
+
+  // Desde acá es reprogramar / aceptar la propuesta: una incidencia 'cancelada' es una decisión cerrada de coordinación y no
+  // puede reabrirse por este camino (pisaría resueltaPor/resueltaAt y movería la tarea en Odoo). Desde 'reprogramada' sí se
+  // deja, a propósito, porque así se vuelve a mover una fecha.
+  if (!puedeReprogramarse(incidencia.estado)) throw new HttpError(409, MENSAJE_CANCELADA_NO_SE_REPROGRAMA);
 
   // Aceptar la propuesta tal cual: sin start/end en el body se usa la hora que propuso el técnico; con
   // start/end coordinación la cambia al aceptar.

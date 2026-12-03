@@ -63,13 +63,16 @@ function Seccion({ titulo, children }: { titulo: string; children: React.ReactNo
 }
 
 function Items({ items, esPost, soloNovedades }: { items: ItemChecklist[]; esPost: boolean; soloNovedades: boolean }) {
-  const lista = soloNovedades ? items.filter((i) => i.conNovedad) : items;
-  let grupoActual = '';
+  const lista = soloNovedades ? (items ?? []).filter((i) => i.conNovedad) : (items ?? []);
+  // Grupo vigente antes de este ítem: el del último ítem anterior que tenga grupo (sin variables que cambien durante el render).
+  const grupoPrevio = (k: number): string => {
+    for (let j = k - 1; j >= 0; j--) if (lista[j].grupo) return lista[j].grupo as string;
+    return '';
+  };
   return (
     <div className="overflow-hidden rounded-md border border-neutral-200">
       {lista.map((i, k) => {
-        const grupo = !soloNovedades && i.grupo && i.grupo !== grupoActual ? i.grupo : '';
-        if (i.grupo) grupoActual = i.grupo;
+        const grupo = !soloNovedades && i.grupo && i.grupo !== grupoPrevio(k) ? i.grupo : '';
         return (
           <div key={k}>
             {grupo && <div className="bg-neutral-100 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-muted">{grupo}</div>}
@@ -95,6 +98,7 @@ export function ResumenFirmaVista({ resumen }: { resumen: ResumenFirma }) {
   const [completa, setCompleta] = useState(false);
   const esPost = resumen.fase === 'post';
   const c = resumen.checklist;
+  const conteo = c?.conteo ?? { total: 0, sinNovedad: 0, conNovedad: 0 };
   return (
     <div>
       {resumen.etiquetas && resumen.etiquetas.length > 0 && (
@@ -128,18 +132,18 @@ export function ResumenFirmaVista({ resumen }: { resumen: ResumenFirma }) {
               <div className="mt-0.5">{c.noRealizado.texto}</div>
               {c.noRealizado.detalle && <div className="mt-1 font-semibold">{c.noRealizado.detalle}</div>}
             </div>
-          ) : c.conteo.total === 0 ? (
+          ) : conteo.total === 0 ? (
             <div className="text-[12px] text-muted">No hay controles para mostrar.</div>
           ) : (
             <>
               <div className="mb-2 flex flex-wrap gap-1.5">
-                <Chip tono="ok">{c.conteo.sinNovedad} sin novedad</Chip>
-                {c.conteo.conNovedad > 0 && <Chip tono="mal">{c.conteo.conNovedad} con novedad</Chip>}
+                <Chip tono="ok">{conteo.sinNovedad} sin novedad</Chip>
+                {conteo.conNovedad > 0 && <Chip tono="mal">{conteo.conNovedad} con novedad</Chip>}
               </div>
-              {c.conteo.conNovedad > 0 && !completa && <Items items={c.items} esPost={esPost} soloNovedades />}
-              {completa && <Items items={c.items} esPost={esPost} soloNovedades={false} />}
+              {conteo.conNovedad > 0 && !completa && <Items items={c.items ?? []} esPost={esPost} soloNovedades />}
+              {completa && <Items items={c.items ?? []} esPost={esPost} soloNovedades={false} />}
               <button type="button" onClick={() => setCompleta((x) => !x)} className="mt-2.5 w-full rounded-md border border-neutral-300 py-2 text-[12px] font-bold text-primary-600">
-                {completa ? 'Ocultar los controles' : `Ver los ${c.conteo.total} controles`}
+                {completa ? 'Ocultar los controles' : `Ver los ${conteo.total} controles`}
               </button>
             </>
           )}
@@ -150,7 +154,7 @@ export function ResumenFirmaVista({ resumen }: { resumen: ResumenFirma }) {
         (resumen.equipo ?? []).map((t) => (
           <Seccion key={t.titulo} titulo={t.titulo}>
             <div className="overflow-hidden rounded-md border border-neutral-200">
-              {t.filas.map((f) => (
+              {(t.filas ?? []).map((f) => (
                 <div key={f.etiqueta} className="flex gap-3 border-t border-neutral-200 px-3 py-2 text-[12.5px] first:border-t-0">
                   <div className="min-w-0 flex-1 text-muted">{f.etiqueta}</div>
                   <div className="max-w-[60%] break-words text-right font-bold">{f.valor}</div>
@@ -166,7 +170,7 @@ export function ResumenFirmaVista({ resumen }: { resumen: ResumenFirma }) {
         </Seccion>
       ))}
 
-      {(resumen.fotos ?? []).filter((f) => f.total > 0 || f.sinFoto.length > 0).length > 0 && (
+      {(resumen.fotos ?? []).filter((f) => f.total > 0 || (f.sinFoto ?? []).length > 0).length > 0 && (
         <Seccion titulo="Fotos">
           {(resumen.fotos ?? []).map((f) => (
             <div key={f.titulo} className="mb-1.5 text-[12.5px]">
@@ -183,7 +187,7 @@ export function ResumenFirmaVista({ resumen }: { resumen: ResumenFirma }) {
                     ))}
                 </div>
               )}
-              {f.sinFoto.map((m, i) => (
+              {(f.sinFoto ?? []).map((m, i) => (
                 <div key={i} className="mt-1 rounded-md bg-neutral-100 px-3 py-1.5 text-[11.5px] text-muted">
                   Sin foto: {m}
                 </div>

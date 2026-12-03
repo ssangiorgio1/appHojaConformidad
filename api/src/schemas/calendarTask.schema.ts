@@ -39,6 +39,29 @@ export const taskNotesQuerySchema = z.object({
   // CalendarTask que pide las notas) — evita que el server tenga que leer
   // de nuevo la tarea a Odoo solo para resolver helpdesk_ticket_id.
   ticketId: z.coerce.number().int().positive().optional(),
+  // Ids de las subtareas (unidades) separados por coma, ej. "12,13". Máximo 60,
+  // enteros positivos, sin repetidos; si viene mal formada, 400.
+  subtareas: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (v === undefined || v.trim() === '') return undefined;
+      const partes = v.split(',').map((s) => s.trim());
+      if (partes.some((s) => !/^[1-9]\d{0,14}$/.test(s))) {
+        ctx.addIssue({ code: 'custom', message: 'subtareas debe ser una lista de enteros positivos separados por coma' });
+        return z.NEVER;
+      }
+      const ids = partes.map(Number);
+      if (ids.length > 60) {
+        ctx.addIssue({ code: 'custom', message: 'subtareas admite como máximo 60 ids' });
+        return z.NEVER;
+      }
+      if (new Set(ids).size !== ids.length) {
+        ctx.addIssue({ code: 'custom', message: 'subtareas no admite ids repetidos' });
+        return z.NEVER;
+      }
+      return ids;
+    }),
 });
 
 export type TaskNotesQuery = z.infer<typeof taskNotesQuerySchema>;

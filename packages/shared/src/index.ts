@@ -5,3 +5,5 @@ export * from './photoSlots.js';
 export * from './serviceMode.js';
 export * from './types.js';
 export * from './printHtml.js';
+
+export * from './firmante.js';

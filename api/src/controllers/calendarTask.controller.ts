@@ -1,7 +1,8 @@
 import type { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../middleware/error.middleware.js';
-import { listCalendarTasks, listTechnicians, moveCalendarTask } from '../services/calendarTask.service.js';
+import { accesoTecnicoATarea, listCalendarTasks, listTechnicians, moveCalendarTask } from '../services/calendarTask.service.js';
+import { filtrarSubtareasHijas } from '../services/notasAcceso.js';
 import { getTaskNotes } from '../services/taskNotes.service.js';
 import { guardarAgendaCompartida } from '../services/agendaCompartida.service.js';
 import { OdooError } from '../services/odooErrors.js';
@@ -56,13 +57,27 @@ export const getCalendarTechnicians = asyncHandler(async (_req: Request, res: Re
 // tarea puede ver esto (mismos TASKS_VIEW_ROLES de la ruta); un técnico solo
 // pide esto de tareas que ya están en SU agenda, no hace falta re-validar
 // pertenencia acá.
+// ACTUALIZACIÓN: ya no se confía en la agenda. Para el rol 'tecnico' la tarea tiene que estar asignada a él (al padre o a alguna
+// subtarea) y solo se devuelven notas de las subtareas pedidas que sean hijas de esa tarea (las demás se ignoran). Los demás
+// roles siguen igual.
 export const getTaskNotesHandler = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params as unknown as { id: number };
-  const { ticketId } = req.query as unknown as TaskNotesQuery;
+  const { ticketId, subtareas } = req.query as unknown as TaskNotesQuery;
   try {
-    const data = await getTaskNotes(id, ticketId ?? null);
+    let subtareasPermitidas = subtareas ?? [];
+    if (req.user!.role === 'tecnico') {
+      const usuario = await UsuarioModel.findById(req.user!.usuarioId).select('odooUserId');
+      if (!usuario?.odooUserId) {
+        throw new HttpError(403, 'Tu cuenta no está vinculada a Field Service en Odoo. Pedile a un admin que la vincule.');
+      }
+      const acceso = await accesoTecnicoATarea(id, usuario.odooUserId);
+      if (!acceso?.asignada) throw new HttpError(403, 'Esta tarea no está asignada a vos, no podés ver sus notas.');
+      subtareasPermitidas = filtrarSubtareasHijas(subtareasPermitidas, acceso.hijas);
+    }
+    const data = await getTaskNotes(id, ticketId ?? null, subtareasPermitidas);
     res.json(data);
   } catch (err) {
+    if (err instanceof HttpError) throw err;
     throw toHttpError(err);
   }
 });

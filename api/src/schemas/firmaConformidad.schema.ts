@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dniValido, nombreYApellidoValido } from '@wara/shared';
 
 const PNG_PREFIX = 'data:image/png;base64,';
 
@@ -20,8 +21,9 @@ export type CrearFirmaConformidadInput = z.infer<typeof crearFirmaConformidadSch
 // Lo que manda el cliente desde su celular: quién es, si quedó conforme y la firma (PNG dibujado, de tamaño acotado).
 export const firmarConformidadSchema = z
   .object({
-    nombreFirmante: z.string().trim().min(2).max(120),
-    dniFirmante: z.string().regex(/^\d{6,10}$/, 'El DNI son 6 a 10 números, sin puntos'),
+    // Nombre y apellido, y DNI de 8 dígitos (no todos iguales): los técnicos ponían "Pedro" o "0000" (ver @wara/shared firmante.ts).
+    nombreFirmante: z.string().trim().min(2).max(120).refine(nombreYApellidoValido, 'Escribí nombre y apellido completos'),
+    dniFirmante: z.string().trim().refine(dniValido, 'El DNI son 8 números, sin puntos'),
     cargoFirmante: z.string().trim().min(2).max(80),
     // Por link siempre firma: si no está conforme firma igual y deja el motivo. Solo el POST lo pregunta (el PRE es el estado de la unidad: no lleva conformidad).
     satisfaccion: z.enum(['satisfecho', 'insatisfecho']).optional(),

@@ -38,19 +38,28 @@ export function companerosDeTarea(
 // de Odoo: para cada usuario de Odoo, con quién comparte al menos una unidad. Las unidades con el mismo nombre se toman como
 // una sola (igual que collapseDuplicateNames en la agenda). Con subtareas, quien está solo en la tarea padre no comparte con
 // nadie; sin subtareas, todos los asignados a la tarea viajan juntos.
+// `cerrada` (opcional): una unidad ya cerrada en Odoo (etapa Hecho) no es trabajo compartido de hoy, así que se ignora al armar
+// los grupos. Sin esto, una unidad terminada hace días y otra abierta con el MISMO nombre (p. ej. misma patente en otro
+// servicio) se fusionaban en una sola y se les inventaba un viaje compartido a técnicos que no tenían nada que hacer. Sin el
+// campo, el comportamiento es el de siempre.
 export function companerosPorTecnico(
   asignadosDelPadre: number[],
-  unidades: Array<{ name: string; technicianIds: number[] }>,
+  unidades: Array<{ name: string; technicianIds: number[]; cerrada?: boolean }>,
 ): Map<number, number[]> {
   const porNombre = new Map<string, Set<number>>();
   for (const u of unidades) {
+    if (u.cerrada) continue;
     const grupo = porNombre.get(u.name) ?? new Set<number>();
     for (const id of u.technicianIds) grupo.add(id);
     porNombre.set(u.name, grupo);
   }
+  // Se decide por `unidades.length` ORIGINAL (no la filtrada): si la tarea tiene subtareas pero todas están cerradas, no hay
+  // grupos y nadie comparte con nadie (no se cae a "todos los del padre viajan juntos", que es solo para tareas sin subtareas).
   const grupos = unidades.length ? [...porNombre.values()] : [new Set(asignadosDelPadre)];
   const resultado = new Map<number, number[]>();
-  for (const id of new Set([...asignadosDelPadre, ...grupos.flatMap((g) => [...g])])) {
+  // Los técnicos de unidades cerradas también quedan en el mapa, con lista vacía (se ignora su unidad, no a ellos).
+  const idsDeCerradas = unidades.filter((u) => u.cerrada).flatMap((u) => u.technicianIds);
+  for (const id of new Set([...asignadosDelPadre, ...idsDeCerradas, ...grupos.flatMap((g) => [...g])])) {
     const suyas = grupos.filter((g) => g.has(id)).map((g) => ({ technicianIds: [...g] }));
     resultado.set(id, suyas.length ? idsCompanerosDeTarea(null, suyas, id) : []);
   }

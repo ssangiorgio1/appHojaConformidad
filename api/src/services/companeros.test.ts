@@ -83,4 +83,58 @@ describe('companerosPorTecnico: con quién viaja cada técnico, según la asigna
     const r = companerosPorTecnico([290, 295, 39], []);
     expect(r.get(290)).toEqual([295, 39]);
   });
+
+  it('unidad homónima: una cerrada (A) y otra abierta (B) no se fusionan, no comparten', () => {
+    // Caso 2/12: Fernando cerró "750-022 AH 341 XX" el 25/11; Mariano hace otra con el mismo nombre.
+    const r = companerosPorTecnico([288, 300], [
+      { name: '750-022 AH 341 XX', technicianIds: [288], cerrada: true },
+      { name: '750-022 AH 341 XX', technicianIds: [300], cerrada: false },
+    ]);
+    expect(r.get(288)).toEqual([]);
+    expect(r.get(300)).toEqual([]);
+  });
+
+  it('control: las mismas dos unidades homónimas, ambas abiertas, sí comparten', () => {
+    const r = companerosPorTecnico([288, 300], [
+      { name: '750-022 AH 341 XX', technicianIds: [288], cerrada: false },
+      { name: '750-022 AH 341 XX', technicianIds: [300], cerrada: false },
+    ]);
+    expect(r.get(288)).toEqual([300]);
+    expect(r.get(300)).toEqual([288]);
+  });
+
+  it('una cerrada y una abierta con distinto nombre: no comparten', () => {
+    const r = companerosPorTecnico([288, 300], [
+      { name: 'AAA111', technicianIds: [288, 300], cerrada: true },
+      { name: 'BBB222', technicianIds: [300], cerrada: false },
+    ]);
+    expect(r.get(288)).toEqual([]);
+    expect(r.get(300)).toEqual([]);
+  });
+
+  it('una unidad cerrada no impide que se comparta otra abierta', () => {
+    const r = companerosPorTecnico([288, 300], [
+      { name: 'AAA111', technicianIds: [288], cerrada: true },
+      { name: 'BBB222', technicianIds: [288, 300] },
+    ]);
+    expect(r.get(288)).toEqual([300]);
+    expect(r.get(300)).toEqual([288]);
+  });
+
+  it('todas las unidades cerradas: nadie comparte con nadie (no se cae a los del padre)', () => {
+    const r = companerosPorTecnico([288, 300], [
+      { name: 'AAA111', technicianIds: [288, 300], cerrada: true },
+      { name: 'BBB222', technicianIds: [288, 300], cerrada: true },
+    ]);
+    expect(r.get(288)).toEqual([]);
+    expect(r.get(300)).toEqual([]);
+  });
+
+  it('sin el campo cerrada todo sigue igual (homónimas se fusionan)', () => {
+    const r = companerosPorTecnico([], [
+      { name: 'X', technicianIds: [1] },
+      { name: 'X', technicianIds: [2] },
+    ]);
+    expect(r.get(1)).toEqual([2]);
+  });
 });

@@ -246,6 +246,9 @@ export interface IncidenciaResumenDoc {
   propuestaFin: string | null;
   motivoRechazo: string;
   motivoCancelacion?: string;
+  // Quién canceló (nombre o email) y cuándo, si estado === 'cancelada'.
+  canceladaPor?: string | null;
+  canceladaAt?: string | null;
 }
 export interface DestinoActaDoc {
   _id: string;
@@ -643,7 +646,8 @@ export interface SubtareaIncidencia {
   // Si el PDF de reprogramación no pudo adjuntarse al ticket de Odoo (la reprogramación igual quedó hecha).
   pdfReprogramacionAt?: string | null;
   pdfReprogramacionError?: string;
-  resueltaPor: string | null;
+  // El API lo manda populado; string (id) en datos o respuestas viejas.
+  resueltaPor: { _id: string; nombre?: string; email?: string } | string | null;
   resueltaAt: string | null;
   // Nueva fecha y hora de la visita reprogramada; null en las anteriores a este dato.
   reprogramadaPara?: string | null;

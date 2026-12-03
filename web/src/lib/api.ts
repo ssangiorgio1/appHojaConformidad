@@ -554,15 +554,36 @@ function apiUrlParaCelular() {
   return u.origin;
 }
 
+// Texto exacto que devuelve la API (409) cuando el link de firma de conformidad ya se usó. Ver api/src/services/firmaConformidad.service.ts.
+export const MENSAJE_API_YA_FIRMADA = 'Esta hoja ya fue firmada.';
+
+// Mensaje en español para el cliente (páginas públicas del celular, sin login). 404/409/410 conservan el texto propio que manda la API
+// (ya viene en español); 400, 429, 5xx y los cortes de red (status 0) usan textos fijos, porque la API devuelve "Validation failed" en
+// inglés o, con el límite de pedidos, ni siquiera JSON. Función pura, sin dependencias.
+export function mensajeErrorPublico(status: number, textoApi?: unknown): string {
+  const propio = typeof textoApi === 'string' ? textoApi.trim() : '';
+  if ((status === 404 || status === 409 || status === 410) && propio) return propio;
+  if (status === 400) return 'Revisá los datos que cargaste e intentá de nuevo.';
+  if (status === 429) return 'Demasiados intentos. Esperá unos minutos e intentá de nuevo.';
+  if (status === 404) return 'El link no existe o ya venció.';
+  if (status === 410) return 'El link venció. Pedile al técnico que te mande uno nuevo.';
+  return 'No se pudo enviar. Revisá tu conexión e intentá de nuevo.';
+}
+
 async function publicFetch<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  const res = await fetch(`${apiUrlParaCelular()}${path}`, {
-    method: init?.method ?? 'GET',
-    headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
-    body: init?.body ? JSON.stringify(init.body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${apiUrlParaCelular()}${path}`, {
+      method: init?.method ?? 'GET',
+      headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
+      body: init?.body ? JSON.stringify(init.body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, mensajeErrorPublico(0));
+  }
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new ApiError(res.status, body.error ?? res.statusText);
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, mensajeErrorPublico(res.status, body?.error));
   }
   return res.json() as Promise<T>;
 }
@@ -621,6 +642,11 @@ export function getFirmaConformidadPublica(token: string) {
 export function firmarConformidadPublica(
   token: string,
   body: { nombreFirmante: string; dniFirmante: string; cargoFirmante: string; satisfaccion?: 'satisfecho' | 'insatisfecho'; motivo?: string; firma: string },
-) {
-  return publicFetch<{ ok: true }>(`/api/publico/firma-conformidad/${encodeURIComponent(token)}`, { method: 'POST', body });
+): Promise<{ ok: true; yaFirmada?: true }> {
+  return publicFetch<{ ok: true }>(`/api/publico/firma-conformidad/${encodeURIComponent(token)}`, { method: 'POST', body }).catch((e) => {
+    // El cliente reintentó tras una respuesta perdida: la firma ya quedó. Solo ese 409 exacto cuenta como éxito; el otro 409 de la API
+    // ("ya fue firmada o el link venció") es ambiguo y sigue siendo error.
+    if (e instanceof ApiError && e.status === 409 && e.message === MENSAJE_API_YA_FIRMADA) return { ok: true as const, yaFirmada: true as const };
+    throw e;
+  });
 }

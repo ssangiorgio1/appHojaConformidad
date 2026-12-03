@@ -1,9 +1,13 @@
 import type { TicketOdoo } from '@/lib/types';
 
+// Dirección base de Odoo; null si no está configurada (así no se arman links "undefined/odoo/...").
+const baseOdoo = (): string | null => process.env.NEXT_PUBLIC_ODOO_BASE_URL?.replace(/\/+$/, '') || null;
+
 // Link directo al ticket en Odoo (mismo armado que el detalle de la hoja). Sin odooId (hojas viejas) se prueba con el número.
 export function ticketOdooUrl(ticket: TicketOdoo | null | undefined): string | null {
-  if (!ticket?.numero) return null;
-  return `${process.env.NEXT_PUBLIC_ODOO_BASE_URL}/odoo/all-tickets/${ticket.odooId ?? ticket.numero}`;
+  const base = baseOdoo();
+  if (!ticket?.numero || !base) return null;
+  return `${base}/odoo/all-tickets/${ticket.odooId ?? ticket.numero}`;
 }
 
 // "#41640 ↗" que abre el ticket en otra pestaña. Corta la propagación del click para que, dentro de una fila de la
@@ -27,8 +31,6 @@ export function TicketOdooLink({ ticket, className = '' }: { ticket: TicketOdoo 
 }
 
 // ---- Links a partir de un id suelto (actas de retiro/entrega, donde el ticket y la tarea llegan como número) ----
-
-const baseOdoo = (): string | null => process.env.NEXT_PUBLIC_ODOO_BASE_URL?.replace(/\/+$/, '') || null;
 
 // Ticket de ayuda (helpdesk.ticket) por su id de Odoo: mismo armado que ticketOdooUrl().
 export function ticketOdooUrlPorId(id: number | null | undefined): string | null {

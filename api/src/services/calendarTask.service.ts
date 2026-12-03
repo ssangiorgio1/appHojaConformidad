@@ -924,10 +924,34 @@ export async function isTaskAssignedToTechnician(taskId: number, technicianOdooI
   }
 }
 
+// Para acotar las notas internas de un técnico: ¿la tarea está asignada a él (al padre O a alguna de sus subtareas: una tarea de
+// la agenda puede estar asignada solo por una subtarea) y cuáles son sus subtareas (child_ids)? Una lectura de la tarea; las
+// subtareas solo se leen si el padre no lo lista. No cacheado (es un chequeo de autorización). null si Odoo no encuentra la tarea.
+export async function accesoTecnicoATarea(taskId: number, technicianOdooId: number): Promise<{ asignada: boolean; hijas: number[] } | null> {
+  try {
+    const rows = (await withTimeout(
+      executeKw('project.task', 'read', [[taskId]], { fields: ['user_ids', 'child_ids'] }),
+      'accesoTecnicoATarea:task',
+    )) as Array<{ user_ids?: number[]; child_ids?: number[] }>;
+    const task = rows[0];
+    if (!task) return null;
+    const hijas = task.child_ids ?? [];
+    if ((task.user_ids ?? []).includes(technicianOdooId)) return { asignada: true, hijas };
+    if (!hijas.length) return { asignada: false, hijas };
+    const children = (await withTimeout(
+      executeKw('project.task', 'read', [hijas], { fields: ['user_ids'] }),
+      'accesoTecnicoATarea:children',
+    )) as Array<{ user_ids?: number[] }>;
+    return { asignada: children.some((c) => (c.user_ids ?? []).includes(technicianOdooId)), hijas };
+  } catch (err) {
+    throw classify(err);
+  }
+}
+
 // Quién está asignado a la tarea y a cada una de sus unidades, en vivo desde Odoo (2 lecturas). Solo se usa al tocar
 // "Salir hacia destino" (poco frecuente), para saber con quién viaja cada técnico aunque alguno no haya actualizado su agenda
 // desde que coordinación cambió la asignación. Nunca en los refrescos del banner.
-export async function asignacionDeTareaEnOdoo(taskId: number): Promise<{ asignadosDelPadre: number[]; unidades: Array<{ name: string; technicianIds: number[] }> } | null> {
+export async function asignacionDeTareaEnOdoo(taskId: number): Promise<{ asignadosDelPadre: number[]; unidades: Array<{ name: string; technicianIds: number[]; cerrada: boolean }> } | null> {
   try {
     const rows = (await withTimeout(
       executeKw('project.task', 'read', [[taskId]], { fields: ['user_ids', 'child_ids'] }),
@@ -937,12 +961,12 @@ export async function asignacionDeTareaEnOdoo(taskId: number): Promise<{ asignad
     if (!task) return null;
     if (!task.child_ids.length) return { asignadosDelPadre: task.user_ids ?? [], unidades: [] };
     const children = (await withTimeout(
-      executeKw('project.task', 'read', [task.child_ids], { fields: ['name', 'user_ids'] }),
+      executeKw('project.task', 'read', [task.child_ids], { fields: ['name', 'user_ids', 'is_closed'] }),
       'asignacionDeTareaEnOdoo:children',
-    )) as Array<{ name: string; user_ids: number[] }>;
+    )) as Array<{ name: string; user_ids: number[]; is_closed?: boolean }>;
     return {
       asignadosDelPadre: task.user_ids ?? [],
-      unidades: children.map((c) => ({ name: c.name, technicianIds: c.user_ids ?? [] })),
+      unidades: children.map((c) => ({ name: c.name, technicianIds: c.user_ids ?? [], cerrada: c.is_closed === true })),
     };
   } catch (err) {
     throw classify(err);

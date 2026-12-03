@@ -40,19 +40,6 @@ export function FirmaRemitoModal({
   const vivoRef = useRef(true);
   const timerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
-  useEffect(() => {
-    vivoRef.current = true;
-    if (!iniciado.current) {
-      iniciado.current = true;
-      void generar();
-    }
-    return () => {
-      vivoRef.current = false;
-      clearInterval(timerRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   async function generar() {
     try {
       const { token } = await pedir();
@@ -82,6 +69,19 @@ export function FirmaRemitoModal({
       setEstado('error');
     }
   }
+
+  useEffect(() => {
+    vivoRef.current = true;
+    if (!iniciado.current) {
+      iniciado.current = true;
+      void generar();
+    }
+    return () => {
+      vivoRef.current = false;
+      clearInterval(timerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const mensaje = armarMensaje(link);
 

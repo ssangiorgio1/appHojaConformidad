@@ -57,7 +57,7 @@ export function CancelarIncidenciaPanel({
 
   return (
     <div className="fixed inset-0 z-40">
-      <div className="absolute inset-0 animate-sheet-fade bg-black/45" onClick={onClose} />
+      <div className="absolute inset-0 animate-sheet-fade bg-black/45" onClick={() => { if (!saving) onClose(); }} />
       <Card className="absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-y-auto overscroll-contain rounded-b-none p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] animate-sheet-up lg:overflow-visible lg:rounded-b-lg lg:animate-none lg:inset-x-auto lg:bottom-6 lg:right-6 lg:top-6 lg:max-h-none lg:w-[440px] lg:pb-5">
         <div className="flex items-center justify-between">
           <div className="text-lg font-extrabold">Cancelar reprogramación</div>
@@ -89,6 +89,7 @@ export function CancelarIncidenciaPanel({
             <textarea
               value={causa}
               onChange={(e) => setCausa(e.target.value)}
+              maxLength={500}
               placeholder="Contá por qué no se reprograma"
               className="min-h-[110px] w-full resize-none rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-sm font-medium outline-none"
             />

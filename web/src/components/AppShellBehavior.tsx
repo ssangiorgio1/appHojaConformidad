@@ -11,6 +11,9 @@ export function AppShellBehavior() {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
     const bloquearZoom = (e: Event) => {
+      // Las páginas públicas de firma (/firmar, /firmar-conformidad) las abre un tercero en su celular: ahí el zoom tiene que funcionar.
+      // Se mira la ruta en el momento del gesto, porque este componente vive en el layout raíz y no se remonta al navegar.
+      if (/^\/firmar(-conformidad)?(\/|$)/.test(window.location.pathname)) return;
       if (!(e.target as Element | null)?.closest?.('.leaflet-container')) e.preventDefault();
     };
     document.addEventListener('gesturestart', bloquearZoom);

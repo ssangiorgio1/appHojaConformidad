@@ -27,6 +27,12 @@ export function ReporteUnidad({ i }: { i: IncidenciaResumenDoc }) {
       {i.propuestaInicio && <div>Propuesta: {formatIsoDateTime(i.propuestaInicio)}</div>}
       {i.motivoRechazo && <div>Coordinación: {i.motivoRechazo}</div>}
       {i.motivoCancelacion && <div>Causa de la cancelación: {i.motivoCancelacion}</div>}
+      {i.estado === 'cancelada' && i.canceladaPor && (
+        <div>
+          Cancelada por {i.canceladaPor}
+          {i.canceladaAt ? ` · el ${formatIsoDateTime(i.canceladaAt)}` : ''}
+        </div>
+      )}
     </div>
   );
 }

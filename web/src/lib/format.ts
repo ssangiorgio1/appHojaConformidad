@@ -31,6 +31,13 @@ export function formatIsoDateTime(iso?: string): string {
   return formatFechaHora(`${parts.year}-${parts.month}-${parts.day}`, `${parts.hour}:${parts.minute}`);
 }
 
+// Nombre (o email) de un usuario que el API manda populado ({ nombre, email }) o, en datos viejos, como string (un id).
+// Un string se considera un id, no un nombre: devuelve null para no mostrar un ObjectId.
+export function nombreDeUsuarioPopulado(x: { nombre?: string; email?: string } | string | null | undefined): string | null {
+  if (!x || typeof x === 'string') return null;
+  return x.nombre?.trim() || x.email?.trim() || null;
+}
+
 // Fecha del intento de visita con la hora en que se reportó (createdAt), solo si el reporte fue ese mismo día
 // (en Argentina): un reporte offline sincronizado otro día no daría una hora válida de ese intento.
 export function formatFechaConHoraReporte(fecha: string, createdAtIso?: string): string {

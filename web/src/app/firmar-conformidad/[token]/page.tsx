@@ -7,6 +7,7 @@ import { FirmaPad } from '@/app/(dashboard)/deposito/FirmaPad';
 import { ResumenFirmaVista, type ResumenFirma } from '@/components/ResumenFirmaVista';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { errorDni, errorNombreYApellido } from '@wara/shared';
 import { ApiError, firmarConformidadPublica, getFirmaConformidadPublica, type FirmaConformidadPublica } from '@/lib/api';
 
 // Página pública (sin login) para el celular del CLIENTE: el técnico le manda este link para que lea el resumen del servicio y firme la
@@ -19,6 +20,8 @@ export default function FirmarConformidadPage() {
   const [pedido, setPedido] = useState<FirmaConformidadPublica | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
+  // La API contestó "ya fue firmada" a un reintento: la firma quedó registrada antes (se perdió la respuesta).
+  const [yaFirmada, setYaFirmada] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState('');
   const [nombre, setNombre] = useState('');
@@ -34,14 +37,20 @@ export default function FirmarConformidadPage() {
       .catch((e) => setError(e instanceof ApiError ? e.message : 'No se pudo abrir el link. Revisá tu conexión e intentá de nuevo.'));
   }, [token]);
 
-  const falta = !nombre.trim() ? 'Escribí tu nombre y apellido.' : !/^\d{6,10}$/.test(dni) ? 'El DNI son 6 a 10 números, sin puntos.' : !cargo.trim() ? 'Escribí tu cargo (ej. Encargado, Titular).' : pedido?.fase === 'post' && conforme === null ? 'Elegí si quedás conforme.' : conforme === false && !motivo.trim() ? 'Contá por qué no quedás conforme.' : !firma ? 'Firmá en el recuadro.' : '';
+  // La API exige al menos 2 caracteres en el cargo: se pide con 2 letras como mínimo.
+  const cargoValido = (cargo.match(/\p{L}/gu) ?? []).length >= 2;
+  const faltaCargo = cargoValido ? null : 'Escribí tu cargo (ej. Encargado, Titular).';
+  const faltaConforme = pedido?.fase === 'post' && conforme === null ? 'Elegí si quedás conforme.' : null;
+  const faltaMotivo = conforme === false && !motivo.trim() ? 'Contá por qué no quedás conforme.' : null;
+  const faltaFirma = !firma ? 'Firmá en el recuadro.' : null;
+  const falta = errorNombreYApellido(nombre) ?? errorDni(dni) ?? faltaCargo ?? faltaConforme ?? faltaMotivo ?? faltaFirma ?? '';
 
   async function enviar() {
     if (falta || !firma) return;
     setEnviando(true);
     setErrorEnvio('');
     try {
-      await firmarConformidadPublica(token, {
+      const r = await firmarConformidadPublica(token, {
         nombreFirmante: nombre.trim(),
         dniFirmante: dni,
         cargoFirmante: cargo.trim(),
@@ -49,9 +58,10 @@ export default function FirmarConformidadPage() {
         ...(pedido?.fase === 'post' && !conforme ? { motivo: motivo.trim() } : {}),
         firma,
       });
+      setYaFirmada(!!r.yaFirmada);
       setListo(true);
     } catch (e) {
-      setErrorEnvio(e instanceof ApiError ? e.message : 'No se pudo enviar la firma. Probá de nuevo.');
+      setErrorEnvio(e instanceof ApiError ? e.message : 'No se pudo enviar. Revisá tu conexión e intentá de nuevo.');
     } finally {
       setEnviando(false);
     }
@@ -67,7 +77,7 @@ export default function FirmarConformidadPage() {
       {listo && (
         <Card className="flex flex-col items-center gap-2 border border-neutral-200 p-8 text-center shadow-none">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success-600 text-2xl text-white">✓</div>
-          <div className="text-lg font-extrabold">Firma enviada</div>
+          <div className="text-lg font-extrabold">{yaFirmada ? 'Tu firma ya quedó registrada' : 'Firma enviada'}</div>
           <div className="text-sm font-semibold text-muted">Gracias. Ya le llegó al técnico y vas a recibir la conformidad. Podés cerrar esta pantalla.</div>
         </Card>
       )}
@@ -96,7 +106,7 @@ export default function FirmarConformidadPage() {
             </label>
             <label className="flex flex-col gap-1 text-[12px] font-bold text-muted">
               DNI (sin puntos)
-              <input className={input} value={dni} onChange={(e) => setDni(e.target.value.replace(/\D/g, ''))} inputMode="numeric" maxLength={10} />
+              <input className={input} value={dni} onChange={(e) => setDni(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" />
             </label>
             <label className="flex flex-col gap-1 text-[12px] font-bold text-muted">
               Cargo que ocupás

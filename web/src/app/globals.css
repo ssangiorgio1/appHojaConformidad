@@ -263,6 +263,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Páginas públicas de firma (celular de un tercero): el zoom por pellizco tiene que funcionar. El touch-action de html/body se
+   intersecta con el de los hijos, así que hay que pisarlo ahí; las layouts de /firmar y /firmar-conformidad envuelven con .permitir-zoom. */
+html:has(.permitir-zoom),
+html:has(.permitir-zoom) body {
+  touch-action: auto;
+}
+
 /* Solo en táctil: en escritorio se sigue pudiendo seleccionar y copiar (IMEI, patentes, etc.). */
 @media (pointer: coarse) {
   html,

@@ -18,4 +18,17 @@ describe('vínculo entre el acta de entrega y la hoja de la unidad nueva', () =>
     expect(r).toMatchObject({ tipo: 'pre_cancelado', estado: 'propuesta_pendiente', motivo: 'batería', propuestaInicio: '2026-12-03T13:00:00.000Z', propuestaFin: null });
     expect(resumirIncidencia({ subtareaOdooId: 1 })).toMatchObject({ tipo: 'no_encontrada', estado: 'pendiente_reprogramar', motivo: '' });
   });
+
+  it('suma quién y cuándo canceló solo si está cancelada', () => {
+    const cancelada = resumirIncidencia(
+      { subtareaOdooId: 1, estado: 'cancelada', motivoCancelacion: 'sin fecha', resueltaAt: new Date('2026-12-02T15:00:00Z') },
+      'Ana Coordinación',
+    );
+    expect(cancelada).toMatchObject({ motivoCancelacion: 'sin fecha', canceladaPor: 'Ana Coordinación', canceladaAt: '2026-12-02T15:00:00.000Z' });
+    // Cancelada pero sin usuario resuelto: canceladaPor null, la fecha igual sale.
+    expect(resumirIncidencia({ subtareaOdooId: 1, estado: 'cancelada', resueltaAt: new Date('2026-12-02T15:00:00Z') })).toMatchObject({ canceladaPor: null, canceladaAt: '2026-12-02T15:00:00.000Z' });
+    // No cancelada: aunque tenga resueltaAt (rechazada/reprogramada) no se informa como cancelación.
+    expect(resumirIncidencia({ subtareaOdooId: 1, estado: 'rechazada', resueltaAt: new Date('2026-12-02T15:00:00Z') }, 'Ana')).toMatchObject({ canceladaPor: null, canceladaAt: null });
+    expect(resumirIncidencia({ subtareaOdooId: 1 })).toMatchObject({ canceladaPor: null, canceladaAt: null });
+  });
 });

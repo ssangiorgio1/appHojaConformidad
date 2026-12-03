@@ -27,6 +27,7 @@ import { depositoRouter } from './routes/deposito.routes.js';
 import { firmaConformidadPublicaRouter, firmaConformidadRouter } from './routes/firmaConformidad.routes.js';
 import { errorMiddleware } from './middleware/error.middleware.js';
 import { apiLimiter } from './middleware/rateLimit.middleware.js';
+import { enmascararUrlParaLog } from './utils/enmascararUrl.js';
 
 export const app = express();
 
@@ -49,7 +50,7 @@ app.use(
 );
 app.use(express.json({ limit: '2mb' }));
 // El token del link de firma es un secreto (quien lo tiene puede firmar): no se escribe en los logs de acceso.
-morgan.token('url', (req) => String((req as { originalUrl?: string; url?: string }).originalUrl ?? (req as { url?: string }).url ?? '').replace(/(\/api\/(?:publico\/firma-transferencia|firmas-transferencia)\/)[^/?\s]+/, '$1***'));
+morgan.token('url', (req) => enmascararUrlParaLog(String((req as { originalUrl?: string; url?: string }).originalUrl ?? (req as { url?: string }).url ?? '')));
 app.use(morgan(env.NODE_ENV === 'development' ? 'dev' : 'combined'));
 app.use('/api', apiLimiter);
 

@@ -12,6 +12,8 @@ export interface TaskNote {
 export interface TaskNotes {
   tarea: TaskNote[];
   ticket: TaskNote[];
+  // Notas internas de cada unidad (subtarea), por id; solo ids con al menos una nota.
+  unidades: Record<string, TaskNote[]>;
 }
 
 // A diferencia del stripHtml de calendarTask.service.ts (que colapsa todo a
@@ -68,7 +70,42 @@ async function getNoteSubtypeId(): Promise<number | null> {
   });
 }
 
-async function notesFor(model: 'project.task' | 'helpdesk.ticket', resId: number, subtypeId: number): Promise<TaskNote[]> {
+interface MailRow {
+  id: number;
+  res_id: number;
+  author_id: [number, string] | false;
+  date: string;
+  body: string | false;
+}
+
+const MAX_NOTAS_POR_RECURSO = 50;
+
+// Función pura: agrupa por res_id los mensajes (ya ordenados por fecha desc por
+// Odoo), limpia el texto y descarta vacíos y constancias de visita fallida.
+// Un recurso sin notas no aparece en el resultado.
+export function agruparNotas(rows: MailRow[]): Map<number, TaskNote[]> {
+  const out = new Map<number, TaskNote[]>();
+  for (const r of rows) {
+    const texto = stripHtml(r.body);
+    // La constancia de visita fallida se publica como nota interna para que no llegue por correo (ver
+    // pushReprogramacionToTicket): no es una nota de mesa de ayuda, no se muestra acá.
+    if (!texto || texto.startsWith('Visita fallida —')) continue;
+    const lista = out.get(r.res_id) ?? [];
+    if (lista.length >= MAX_NOTAS_POR_RECURSO) continue;
+    lista.push({ id: r.id, autor: Array.isArray(r.author_id) ? r.author_id[1] : null, fecha: r.date, texto });
+    out.set(r.res_id, lista);
+  }
+  return out;
+}
+
+// UNA sola búsqueda de mail.message para todos los res_id pedidos del mismo modelo.
+async function notesFor(
+  model: 'project.task' | 'helpdesk.ticket',
+  resIds: number[],
+  subtypeId: number,
+): Promise<Map<number, TaskNote[]>> {
+  const ids = [...new Set(resIds)];
+  if (!ids.length) return new Map();
   const rows = (await withTimeout(
     executeKw(
       'mail.message',
@@ -76,39 +113,48 @@ async function notesFor(model: 'project.task' | 'helpdesk.ticket', resId: number
       [
         [
           ['model', '=', model],
-          ['res_id', '=', resId],
+          ['res_id', ids.length === 1 ? '=' : 'in', ids.length === 1 ? ids[0] : ids],
           ['message_type', '=', 'comment'],
           ['subtype_id', '=', subtypeId],
         ],
       ],
-      { fields: ['id', 'author_id', 'date', 'body'], order: 'date desc', limit: 50 },
+      { fields: ['id', 'res_id', 'author_id', 'date', 'body'], order: 'date desc', limit: MAX_NOTAS_POR_RECURSO * ids.length },
     ),
     `taskNotes:${model}`,
-  )) as Array<{ id: number; author_id: [number, string] | false; date: string; body: string | false }>;
+  )) as MailRow[];
+  return agruparNotas(rows);
+}
 
-  return rows
-    .map((r) => ({
-      id: r.id,
-      autor: Array.isArray(r.author_id) ? r.author_id[1] : null,
-      fecha: r.date,
-      texto: stripHtml(r.body),
-    }))
-    // La constancia de visita fallida se publica como nota interna para que no llegue por correo (ver
-    // pushReprogramacionToTicket): no es una nota de mesa de ayuda, no se muestra acá.
-    .filter((n) => n.texto && !n.texto.startsWith('Visita fallida —'));
+// Arma la respuesta a partir de lo agrupado: `unidades` solo trae subtareas con notas.
+export function armarNotasUnidades(porTarea: Map<number, TaskNote[]>, subtareas: number[]): Record<string, TaskNote[]> {
+  const unidades: Record<string, TaskNote[]> = {};
+  for (const id of subtareas) {
+    const notas = porTarea.get(id);
+    if (notas?.length) unidades[String(id)] = notas;
+  }
+  return unidades;
 }
 
 // Dos fuentes distintas del mismo mecanismo: mesa de ayuda anota sobre el
 // TICKET (helpdesk.ticket), coordinación anota sobre la TAREA (project.task)
 // — ver fixesVarios.md punto 5. `ticketOdooId` es opcional porque no toda
 // tarea de FSM nace de un ticket.
-export async function getTaskNotes(tareaOdooId: number, ticketOdooId: number | null): Promise<TaskNotes> {
+export async function getTaskNotes(
+  tareaOdooId: number,
+  ticketOdooId: number | null,
+  subtareas: number[] = [],
+): Promise<TaskNotes> {
   const subtypeId = await getNoteSubtypeId();
-  if (!subtypeId) return { tarea: [], ticket: [] };
+  if (!subtypeId) return { tarea: [], ticket: [], unidades: {} };
 
-  const [tarea, ticket] = await Promise.all([
-    notesFor('project.task', tareaOdooId, subtypeId),
-    ticketOdooId ? notesFor('helpdesk.ticket', ticketOdooId, subtypeId) : Promise.resolve([]),
+  // La tarea padre y las subtareas salen de la misma búsqueda (res_id in [...]).
+  const [porTarea, porTicket] = await Promise.all([
+    notesFor('project.task', [tareaOdooId, ...subtareas], subtypeId),
+    ticketOdooId ? notesFor('helpdesk.ticket', [ticketOdooId], subtypeId) : Promise.resolve(new Map<number, TaskNote[]>()),
   ]);
-  return { tarea, ticket };
+  return {
+    tarea: porTarea.get(tareaOdooId) ?? [],
+    ticket: ticketOdooId ? (porTicket.get(ticketOdooId) ?? []) : [],
+    unidades: armarNotasUnidades(porTarea, subtareas),
+  };
 }

@@ -13,7 +13,7 @@ import { CancelarIncidenciaPanel } from '@/components/CancelarIncidenciaPanel';
 import { ApiError, listSubtareaIncidencias, resolveSubtareaIncidencia } from '@/lib/api';
 import { useApiData } from '@/lib/useApiData';
 import { useAuth } from '@/auth/AuthContext';
-import { formatFechaConHoraReporte, formatIsoDateTime } from '@/lib/format';
+import { formatFechaConHoraReporte, formatIsoDateTime, nombreDeUsuarioPopulado } from '@/lib/format';
 import type { SubtareaIncidencia } from '@/lib/types';
 
 // `value` es el filtro de estado que se manda a la API (uno o varios separados por coma).
@@ -55,6 +55,7 @@ export default function IncidenciasPage() {
   const [aceptandoId, setAceptandoId] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const puedeConfigurar = usuario?.role === 'admin' || usuario?.role === 'superadmin';
+  const puedeReprogramar = usuario?.role === 'coordinacion' || puedeConfigurar;
 
   function cambiarTab(estado: string) {
     setPage(1);
@@ -124,6 +125,11 @@ export default function IncidenciasPage() {
   }
 
   function acciones(inc: SubtareaIncidencia) {
+    // Aceptar, cambiar hora, rechazar, cancelar y reprogramar los permite la API solo a coordinación/admin/superadmin
+    // (REPROGRAMAR_ROLES en subtareaIncidencia.controller.ts). Mesa de ayuda solo ve la lista: sin botones que den 403.
+    if (!puedeReprogramar && inc.estado !== 'reprogramada' && inc.estado !== 'cancelada') {
+      return <span className="text-xs font-semibold text-muted">Solo coordinación puede reprogramar</span>;
+    }
     if (inc.estado === 'propuesta_pendiente') {
       return (
         <div className="flex flex-wrap gap-2">
@@ -150,7 +156,12 @@ export default function IncidenciasPage() {
       );
     }
     if (inc.estado === 'cancelada') {
-      return <span className="text-xs font-bold text-muted">Cancelada{inc.resueltaAt ? ` · el ${formatIsoDateTime(inc.resueltaAt)}` : ''}</span>;
+      const quien = nombreDeUsuarioPopulado(inc.resueltaPor);
+      return (
+        <span className="text-xs font-bold text-muted">
+          Cancelada{quien ? ` por ${quien}` : ''}{inc.resueltaAt ? ` · el ${formatIsoDateTime(inc.resueltaAt)}` : ''}
+        </span>
+      );
     }
     return (
       <div className="flex flex-wrap gap-2">

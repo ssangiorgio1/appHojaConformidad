@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
       './serviceMode.js': '../packages/shared/src/serviceMode.ts',
       './types.js': '../packages/shared/src/types.ts',
       './printHtml.js': '../packages/shared/src/printHtml.ts',
+      './firmante.js': '../packages/shared/src/firmante.ts',
     },
   },
 };

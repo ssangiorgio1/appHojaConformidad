@@ -11,6 +11,7 @@ import { SATISFACCION_LABELS, TIPO_SERVICIO_LABELS, UNIDAD_NO_REVISABLE_LABELS, 
 import { Card } from '@/components/ui/Card';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { ReporteUnidad } from '@/components/ReporteUnidad';
+import { ticketOdooUrl } from '@/components/TicketOdooLink';
 import { IconCamera, IconChevronLeft, IconLock, IconDocument, IconX } from '@/components/ui/Icons';
 import { AltaCheckToggle, canToggleAlta } from '@/components/AltaCheckToggle';
 import { ConformidadResumen, InfoField, LlegadaTardeAviso, VerificacionEquipoAviso, isEquipoFieldVisible } from '@/components/ConformidadResumen';
@@ -254,14 +255,14 @@ export default function ConformidadDetailPage() {
           <InfoField label="Unidad">{c.matricula || 'Sin matrícula'}</InfoField>
           <InfoField label="Ticket">
             {c.ticketOdoo?.numero ? (
-              <a
-                href={`${process.env.NEXT_PUBLIC_ODOO_BASE_URL}/odoo/all-tickets/${c.ticketOdoo.odooId ?? c.ticketOdoo.numero}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
-              >
-                {c.ticketOdoo.numero}
-              </a>
+              ticketOdooUrl(c.ticketOdoo) ? (
+                <a href={ticketOdooUrl(c.ticketOdoo) ?? undefined} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                  {c.ticketOdoo.numero}
+                </a>
+              ) : (
+                // Sin la dirección de Odoo configurada no hay a dónde ir: se muestra el número sin link.
+                <span>{c.ticketOdoo.numero}</span>
+              )
             ) : (
               <span className="text-muted">Sin ticket</span>
             )}
@@ -458,13 +459,16 @@ export default function ConformidadDetailPage() {
                       : 'Sin firmar todavía'}
               </div>
             )}
-            {phase?.firma?.remota && (
-              <div className="mt-3 text-right text-[12.5px] font-semibold text-muted">
-                Firmada a distancia, por link, desde el celular del cliente
-                {phase.firma.nombreFirmante ? ` · ${phase.firma.nombreFirmante}` : ''}
+            {(phase?.firma?.nombreFirmante || phase?.firma?.dniFirmante || phase?.firma?.cargoFirmante) && (
+              <div className="mt-3 text-right text-[12.5px] font-semibold">
+                <span className="text-muted">Firmó: </span>
+                {phase.firma.nombreFirmante || '—'}
                 {phase.firma.dniFirmante ? ` · DNI ${phase.firma.dniFirmante}` : ''}
                 {phase.firma.cargoFirmante ? ` · ${phase.firma.cargoFirmante}` : ''}
               </div>
+            )}
+            {phase?.firma?.remota && (
+              <div className="mt-1 text-right text-[12px] font-semibold text-muted">Firmada a distancia, por link, desde el celular del cliente</div>
             )}
             {phase?.firma?.linkVencido && (
               <div className="mt-3 flex flex-col items-end gap-1">
