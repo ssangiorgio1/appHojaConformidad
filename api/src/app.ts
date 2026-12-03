@@ -20,6 +20,7 @@ import { equipoRouter } from './routes/equipo.routes.js';
 import { ubicacionRouter } from './routes/ubicacion.routes.js';
 import { firmaTransferenciaPublicaRouter, firmaTransferenciaRouter } from './routes/firmaTransferencia.routes.js';
 import { internalRouter } from './routes/internal.routes.js';
+import { integracionesRouter } from './routes/integraciones.routes.js';
 import { ruteoRouter } from './routes/ruteo.routes.js';
 import { planificacionRouter } from './routes/planificacion.routes.js';
 import { liquidacionRouter } from './routes/liquidacion.routes.js';
@@ -80,5 +81,6 @@ app.use('/api/planificacion', planificacionRouter);
 app.use('/api/liquidacion', liquidacionRouter);
 app.use('/api/deposito', depositoRouter);
 app.use('/api/internal', internalRouter);
+app.use('/api/integraciones', integracionesRouter);
 
 app.use(errorMiddleware);

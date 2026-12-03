@@ -63,6 +63,10 @@ const envSchema = z.object({
   // manda nada a Odoo y la constancia sigue saliendo al resolver, como antes.
   CONSTANCIA_AL_REPORTAR: z.enum(['0', '1']).optional(),
 
+  // Token Bearer de la integración de SOLO LECTURA con el tablero de Mesa de Ayuda (routes/integraciones.routes.ts). Mínimo 24 caracteres
+  // (generar con `openssl rand -hex 32`). Opcional: sin esto, /api/integraciones responde 503 y el resto de la API sigue igual.
+  DASHBOARD_API_TOKEN: z.string().min(24, 'DASHBOARD_API_TOKEN debe tener al menos 24 caracteres').optional(),
+
   CORS_ORIGINS: z.string().default(''),
 
   // 'pruebas' (lo pone .env.pruebas, ver `pnpm dev:pruebas`) activa el freno de config/entornoPruebas.ts: la API solo
