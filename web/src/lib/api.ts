@@ -551,7 +551,9 @@ function apiUrlParaCelular() {
   const u = new URL(API_URL);
   const local = ['localhost', '127.0.0.1'].includes(u.hostname);
   if (local && !['localhost', '127.0.0.1'].includes(window.location.hostname)) u.hostname = window.location.hostname;
-  return u.origin;
+  // Se conserva el path: en producción la API cuelga de un prefijo (https://…/conformidad, lo agrega el proxy de NetBird) y con
+  // solo `u.origin` el link de firma pedía /api/publico/… sin el prefijo y el proxy contestaba 404 (que el navegador muestra como error de CORS).
+  return u.origin + u.pathname.replace(/\/+$/, '');
 }
 
 // Texto exacto que devuelve la API (409) cuando el link de firma de conformidad ya se usó. Ver api/src/services/firmaConformidad.service.ts.
