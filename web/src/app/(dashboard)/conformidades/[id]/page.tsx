@@ -7,7 +7,7 @@ import { checklistItemsFor, DETAIL_FIELD_BY_KEY } from '@wara/shared/src/checkli
 import { EQUIP_CHECK_FIELDS, EQUIP_GROUPS, EQUIP_ITEM_PHOTO_LABEL } from '@wara/shared/src/equipo';
 import { prePhotoSlotsFor, postPhotoSlotsFor, INTERVENCION_GROUP_KEY, EXTRA_POST_PHOTOS_KEY, VIDEO_SERVICIO_KEY } from '@wara/shared/src/photoSlots';
 import type { ServiceMode } from '@wara/shared/src/serviceMode';
-import { SATISFACCION_LABELS, TIPO_SERVICIO_LABELS, UNIDAD_NO_REVISABLE_LABELS, checklistOmitido, type ChecklistValue, type SatisfaccionFirma } from '@wara/shared';
+import { MOTIVO_INTERVENCION_OPTIONS, SATISFACCION_LABELS, TIPO_SERVICIO_LABELS, UNIDAD_NO_REVISABLE_LABELS, checklistOmitido, type ChecklistValue, type SatisfaccionFirma } from '@wara/shared';
 import { Card } from '@/components/ui/Card';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { ReporteUnidad } from '@/components/ReporteUnidad';
@@ -61,7 +61,10 @@ function checklistTone(value: ChecklistValue): BadgeTone {
 const ALL_MODES: ServiceMode[] = ['instalacion', 'retiro', 'reparacion'];
 const PHOTO_SLOT_LABELS: Record<'pre' | 'post', Record<string, string>> = {
   pre: Object.fromEntries(ALL_MODES.flatMap((m) => [...prePhotoSlotsFor(m), ...prePhotoSlotsFor(m, 'otro_equipo')]).map((s) => [s.key, s.label])),
-  post: Object.fromEntries(ALL_MODES.flatMap((m) => postPhotoSlotsFor(m)).map((s) => [s.key, s.label])),
+  // También por acción de la intervención: algunas piden fotos propias (ej. las del soporte de pantalla) que no salen sin el motivo.
+  post: Object.fromEntries(
+    ALL_MODES.flatMap((m) => [undefined, ...MOTIVO_INTERVENCION_OPTIONS].flatMap((mo) => postPhotoSlotsFor(m, mo))).map((s) => [s.key, s.label]),
+  ),
 };
 
 // Fotos de galería libre (no 1 foto = 1 slot fijo) — mismo criterio que

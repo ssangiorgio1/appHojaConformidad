@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { EQUIP_CHECK_FIELDS, EQUIP_GROUPS, EQUIP_ITEM_PHOTO_LABEL, isEquipoFieldVisible } from '@wara/shared/src/equipo';
 import { prePhotoSlotsFor, postPhotoSlotsFor, INTERVENCION_GROUP_KEY, EXTRA_POST_PHOTOS_KEY, VIDEO_SERVICIO_KEY } from '@wara/shared/src/photoSlots';
 import type { ServiceMode } from '@wara/shared/src/serviceMode';
-import { TIPO_SERVICIO_LABELS, UNIDAD_NO_REVISABLE_LABELS, checklistOmitido, ACCION_ELEMENTO_LABELS, detalleElementoTexto, FOTO_ELEMENTO_INTERVENIDO_PREFIX, accionIntervencionLabel, CAMBIO_EQUIPO_RAZON_LABELS, formatSeries, isEquipoSwap, ocultaCambioEquipoEnPdf } from '@wara/shared';
+import { MOTIVO_INTERVENCION_OPTIONS, TIPO_SERVICIO_LABELS, UNIDAD_NO_REVISABLE_LABELS, checklistOmitido, ACCION_ELEMENTO_LABELS, detalleElementoTexto, FOTO_ELEMENTO_INTERVENIDO_PREFIX, accionIntervencionLabel, CAMBIO_EQUIPO_RAZON_LABELS, formatSeries, isEquipoSwap, ocultaCambioEquipoEnPdf } from '@wara/shared';
 import { Badge } from '@/components/ui/Badge';
 import { TicketOdooLink } from '@/components/TicketOdooLink';
 import { IconAlertTriangle } from '@/components/ui/Icons';
@@ -17,7 +17,10 @@ import type { ConformidadDoc } from '@/lib/types';
 const ALL_MODES: ServiceMode[] = ['instalacion', 'retiro', 'reparacion'];
 const PHOTO_SLOT_LABELS: Record<'pre' | 'post', Record<string, string>> = {
   pre: Object.fromEntries(ALL_MODES.flatMap((m) => [...prePhotoSlotsFor(m), ...prePhotoSlotsFor(m, 'otro_equipo')]).map((s) => [s.key, s.label])),
-  post: Object.fromEntries(ALL_MODES.flatMap((m) => postPhotoSlotsFor(m)).map((s) => [s.key, s.label])),
+  // También por acción de la intervención: algunas piden fotos propias (ej. las del soporte de pantalla) que no salen sin el motivo.
+  post: Object.fromEntries(
+    ALL_MODES.flatMap((m) => [undefined, ...MOTIVO_INTERVENCION_OPTIONS].flatMap((mo) => postPhotoSlotsFor(m, mo))).map((s) => [s.key, s.label]),
+  ),
 };
 
 // Fotos de galería libre (no 1 foto = 1 slot fijo) — ver misma nota en
