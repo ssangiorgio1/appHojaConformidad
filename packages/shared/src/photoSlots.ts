@@ -129,12 +129,23 @@ const POST_PHOTO_SLOTS_REPARACION_OTRO: PhotoSlotDef[] = [
   ...POST_PHOTO_SLOTS_REPARACION,
 ];
 
+// Acción "Instalación de soporte para pantalla" (modo 'reparacion'): no hay equipo todavía, solo se monta el soporte. Antes de hacerlo se
+// fotografía dónde va (todo el torpedo) y una vista general del torpedo (paso "Datos del equipamiento"); al cerrar, cómo quedó el soporte
+// instalado y una foto extra (paso "Fotos").
+const POST_PHOTO_SLOTS_SOPORTE_PANTALLA: PhotoSlotDef[] = [
+  { key: 'soporte_lugar', label: 'Lugar donde se va a instalar el soporte (todo el torpedo)', required: true, multi: true },
+  { key: 'soporte_torpedo', label: 'Vista general del torpedo', required: true },
+  { key: 'soporte_instalado', label: 'Cómo quedó instalado el soporte', required: true, multi: true },
+  { key: 'soporte_extra', label: 'Foto extra del soporte instalado', required: false },
+];
+
 function postSlotsBase(mode: ServiceMode, motivoIntervencion?: MotivoIntervencion | null): PhotoSlotDef[] {
   if (mode === 'retiro') return POST_PHOTO_SLOTS_RETIRO;
   if (mode === 'cambio_equipo') return POST_PHOTO_SLOTS_CAMBIO_EQUIPO;
   if (mode === 'reparacion') {
     // Una intervención que terminó en cambio de equipo documenta lo mismo que un cambio de equipo (retiro + instalación).
     if (motivoIntervencion === 'cambio_equipo') return POST_PHOTO_SLOTS_CAMBIO_EQUIPO;
+    if (motivoIntervencion === 'instalacion_soporte_pantalla') return POST_PHOTO_SLOTS_SOPORTE_PANTALLA;
     return motivoIntervencion === 'otro' ? POST_PHOTO_SLOTS_REPARACION_OTRO : POST_PHOTO_SLOTS_REPARACION;
   }
   return POST_PHOTO_SLOTS_INSTALACION;

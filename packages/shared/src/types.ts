@@ -34,6 +34,7 @@ export type MotivoIntervencion =
   | 'actualizacion_firmware'
   | 'revisar_ramales'
   | 'cambio_sensor_modulo'
+  | 'instalacion_soporte_pantalla'
   | 'otro';
 
 export const MOTIVO_INTERVENCION_LABELS: Record<MotivoIntervencion, string> = {
@@ -45,6 +46,8 @@ export const MOTIVO_INTERVENCION_LABELS: Record<MotivoIntervencion, string> = {
   actualizacion_firmware: 'Actualización de firmware / software',
   revisar_ramales: 'Reparación de cableado / alimentación',
   cambio_sensor_modulo: 'Cambio o reparación de sensor / módulo',
+  // Todavía no hay equipo en la unidad: se instala solo el soporte de la pantalla, así que no se pide ningún equipo.
+  instalacion_soporte_pantalla: 'Instalación de soporte para pantalla',
   otro: 'Otro',
 };
 
@@ -56,8 +59,14 @@ export const MOTIVO_INTERVENCION_OPTIONS: MotivoIntervencion[] = [
   // 'revisar_ramales' (cableado / alimentación) ya no se ofrece: se superponía con sensor / módulo; un cable arreglado se
   // cuenta en el diagnóstico y en "¿Qué se hizo?". Sigue en el tipo para leer las hojas que ya lo tienen.
   'cambio_sensor_modulo',
+  'instalacion_soporte_pantalla',
   'otro',
 ];
+
+// Acciones de una intervención en las que no hay equipo (todavía): no se busca ni se verifica ningún equipo de la unidad.
+export function accionSinEquipo(motivo?: MotivoIntervencion | null): boolean {
+  return motivo === 'instalacion_soporte_pantalla';
+}
 
 // Unidad que no se puede revisar: el técnico saltea el checklist del PRE y del POST con un motivo y una descripción. El PDF del cliente
 // muestra un recuadro "Checklist no realizado" en lugar de la tabla. En una desinstalación vale cualquier motivo (destruida, chocada,

@@ -128,7 +128,7 @@ const tipoServicioSchema = z.enum(['instalacion', 'desinstalacion', 'reparacion'
 
 // Ver nota en models/Conformidad.ts — solo aplican a tipoServicio 'reparacion'.
 const motivoIntervencionSchema = z
-  .enum(['cambio_equipo', 'reparacion_equipo', 'reinicio_manual', 'actualizacion_firmware', 'revisar_ramales', 'cambio_sensor_modulo', 'otro'])
+  .enum(['cambio_equipo', 'reparacion_equipo', 'reinicio_manual', 'actualizacion_firmware', 'revisar_ramales', 'cambio_sensor_modulo', 'instalacion_soporte_pantalla', 'otro'])
   .nullable();
 const actualizacionSobreSchema = z.enum(['equipo', 'pantalla']).nullable();
 const elementosIntervenidosSchema = z.record(z.string().max(60), z.enum(['reemplazado', 'reparado']));

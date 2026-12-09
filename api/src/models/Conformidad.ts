@@ -238,7 +238,7 @@ const ConformidadSchema = new Schema(
     // terminó reemplazando el equipo (modelo/imei salen, *Instalado entran).
     motivoIntervencion: {
       type: String,
-      enum: ['cambio_equipo', 'reparacion_equipo', 'reinicio_manual', 'actualizacion_firmware', 'revisar_ramales', 'cambio_sensor_modulo', 'otro'],
+      enum: ['cambio_equipo', 'reparacion_equipo', 'reinicio_manual', 'actualizacion_firmware', 'revisar_ramales', 'cambio_sensor_modulo', 'instalacion_soporte_pantalla', 'otro'],
       default: null,
     },
     // Diagnóstico ("¿Qué se encontró?") de la PWA para cualquier acción; en hojas anteriores, solo el detalle de 'otro'.
