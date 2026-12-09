@@ -47,6 +47,14 @@ const MAX_TANDAS_INICIALES = 8;
 const VISTA_KEY = 'wara.panel.conformidades.vista';
 const VISTA_VIGENCIA_MS = 30 * 60_000;
 
+// Responsables de ticket (helpdesk.ticket.user_id en Odoo) por los que se filtra: coordinación, separada en sus dos personas, y mesa de ayuda. Las claves
+// son las de api/src/config/responsablesTicket.ts (ahí están los ids de Odoo): si cambia una, cambiarla en los dos lados.
+const RESPONSABLES_TICKET_OPCIONES = [
+  { value: 'analia', label: 'Analía Arenas (Coordinación)' },
+  { value: 'cinthya', label: 'Cinthya Ponce (Coordinación)' },
+  { value: 'mesa_ayuda', label: 'Mesa de Ayuda' },
+];
+
 interface VistaGuardada {
   search: string;
   status: EstadoConformidad | '';
@@ -54,6 +62,8 @@ interface VistaGuardada {
   tecnicoIds?: string[];
   // Vistas guardadas antes de poder elegir varios técnicos.
   tecnicoId?: string;
+  // Ausente en vistas guardadas antes de existir este filtro.
+  responsables?: string[];
   altaMesaAyuda: 'pendiente' | 'hecho' | '';
   altaCoordinacion: 'pendiente' | 'hecho' | '';
   cambioEquipoPendiente: boolean;
@@ -135,6 +145,7 @@ export default function ConformidadesPage() {
   const [status, setStatus] = useState<EstadoConformidad | ''>('');
   const [tipoServicio, setTipoServicio] = useState<TipoServicio | ''>('');
   const [tecnicoIds, setTecnicoIds] = useState<string[]>([]);
+  const [responsables, setResponsables] = useState<string[]>([]);
   const [altaMesaAyuda, setAltaMesaAyuda] = useState<'pendiente' | 'hecho' | ''>('');
   const [altaCoordinacion, setAltaCoordinacion] = useState<'pendiente' | 'hecho' | ''>('');
   const [cambioEquipoPendiente, setCambioEquipoPendiente] = useState(false);
@@ -169,6 +180,7 @@ export default function ConformidadesPage() {
       status,
       tipoServicio,
       tecnicoIds,
+      responsables,
       altaMesaAyuda,
       altaCoordinacion,
       cambioEquipoPendiente,
@@ -195,6 +207,7 @@ export default function ConformidadesPage() {
       setStatus(v.status);
       setTipoServicio(v.tipoServicio);
       setTecnicoIds(v.tecnicoIds ?? (v.tecnicoId ? [v.tecnicoId] : []));
+      setResponsables(v.responsables ?? []);
       setAltaMesaAyuda(v.altaMesaAyuda);
       setAltaCoordinacion(v.altaCoordinacion);
       setCambioEquipoPendiente(v.cambioEquipoPendiente);
@@ -233,18 +246,20 @@ export default function ConformidadesPage() {
   // Los técnicos viajan juntos, separados por coma ("a,b,c"). Mismos filtros para el listado y para exportar a Excel: lo que se
   // exporta es lo que se está viendo (todas las páginas, no solo la actual).
   const tecnicoIdsParam = tecnicoIds.join(',');
+  const responsablesParam = responsables.join(',');
   const filtros = useMemo(
     () => ({
       search: debouncedSearch || undefined,
       status: status || undefined,
       tipoServicio: tipoServicio || undefined,
       tecnicoId: tecnicoIdsParam || undefined,
+      ticketResponsable: responsablesParam || undefined,
       altaMesaAyuda: altaMesaAyuda || undefined,
       altaCoordinacion: altaCoordinacion || undefined,
       cambioEquipoPendiente: cambioEquipoPendiente || undefined,
       verificacionEquipo: verificacion || undefined,
     }),
-    [debouncedSearch, status, tipoServicio, tecnicoIdsParam, altaMesaAyuda, altaCoordinacion, cambioEquipoPendiente, verificacion],
+    [debouncedSearch, status, tipoServicio, tecnicoIdsParam, responsablesParam, altaMesaAyuda, altaCoordinacion, cambioEquipoPendiente, verificacion],
   );
 
   const { data, loading, error, setData } = useApiData(
@@ -425,6 +440,11 @@ export default function ConformidadesPage() {
           label: `${tecnicoIds.length === 1 ? 'Técnico' : 'Técnicos'}: ${tecnicoIds.map((id) => tecnicoNombre(id)).join(', ')}`,
           onRemove: () => setTecnicoIds([]),
         },
+        responsables.length > 0 && {
+          key: 'responsables',
+          label: `Ticket asignado a: ${responsables.map((c) => RESPONSABLES_TICKET_OPCIONES.find((o) => o.value === c)?.label ?? c).join(', ')}`,
+          onRemove: () => setResponsables([]),
+        },
         tipoServicio && { key: 'tipoServicio', label: `Servicio: ${TIPO_SERVICIO_LABELS[tipoServicio]}`, onRemove: () => setTipoServicio('') },
         status && { key: 'status', label: `Estado: ${ESTADO_LABEL[status]}`, onRemove: () => setStatus('') },
         altaMesaAyuda && {
@@ -448,12 +468,13 @@ export default function ConformidadesPage() {
           onRemove: () => setVerificacion(''),
         },
       ].filter((f): f is { key: string; label: string; onRemove: () => void } => Boolean(f)),
-    [search, tecnicoIds, status, tipoServicio, altaMesaAyuda, altaCoordinacion, cambioEquipoPendiente, verificacion, tecnicoNombre],
+    [search, tecnicoIds, responsables, status, tipoServicio, altaMesaAyuda, altaCoordinacion, cambioEquipoPendiente, verificacion, tecnicoNombre],
   );
 
   function clearAllFilters() {
     setSearch('');
     setTecnicoIds([]);
+    setResponsables([]);
     setStatus('');
     setTipoServicio('');
     setAltaMesaAyuda('');
@@ -550,6 +571,19 @@ export default function ConformidadesPage() {
               plural="técnicos"
               buscarPlaceholder="Escribí el nombre del técnico..."
               sinResultadosLabel="Ningún técnico coincide"
+            />
+          </div>
+
+          <div>
+            <div className="mb-1 text-[10.5px] font-extrabold uppercase tracking-wide text-muted">Ticket asignado a</div>
+            <MultiSelectBuscable
+              opciones={RESPONSABLES_TICKET_OPCIONES}
+              seleccionados={responsables}
+              onChange={setResponsables}
+              todosLabel="Todos"
+              plural="personas"
+              buscarPlaceholder="Escribí el nombre..."
+              sinResultadosLabel="Nadie coincide"
             />
           </div>
 

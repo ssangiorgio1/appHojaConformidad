@@ -474,6 +474,8 @@ export interface ListConformidadesQuery {
   search?: string;
   altaMesaAyuda?: 'pendiente' | 'hecho';
   altaCoordinacion?: 'pendiente' | 'hecho';
+  // Tickets cuyo responsable actual en Odoo es una o varias de estas personas: claves separadas por coma ("analia,cinthya,mesa_ayuda").
+  ticketResponsable?: string;
   cambioEquipoPendiente?: boolean;
   verificacionEquipo?: EstadoVerificacionEquipo | 'bajo_responsabilidad';
 }

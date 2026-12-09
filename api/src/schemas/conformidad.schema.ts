@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CHECKLIST_KEYS, EQUIP_TEXT_KEYS, EQUIP_CHECK_KEYS } from '@wara/shared';
 import { env } from '../config/env.js';
+import { CLAVES_RESPONSABLE_TICKET } from '../config/responsablesTicket.js';
 
 const checklistShape = Object.fromEntries(
   CHECKLIST_KEYS.map((key) => [key, z.enum(['SI', 'NO']).nullable().optional()]),
@@ -326,6 +327,13 @@ export const listConformidadesQuerySchema = z.object({
   search: z.string().max(100).optional(),
   altaMesaAyuda: z.enum(['pendiente', 'hecho']).optional(),
   altaCoordinacion: z.enum(['pendiente', 'hecho']).optional(),
+  // Tickets que hoy tienen como responsable en Odoo a una o varias de estas personas: claves separadas por coma
+  // ("analia,cinthya,mesa_ayuda", ver config/responsablesTicket.ts). Una clave desconocida es un error de validación.
+  ticketResponsable: z
+    .string()
+    .max(100)
+    .refine((v) => v.split(',').every((c) => (CLAVES_RESPONSABLE_TICKET as string[]).includes(c.trim())), 'ticketResponsable inválido')
+    .optional(),
   // Hojas cambio_equipo del esquema nuevo (con cambioEquipo.rol seteado) que
   // todavía no tienen su pareja vinculada — para que coordinación las pueda
   // encontrar todas juntas en vez de tener que abrir cada hoja para verlo.

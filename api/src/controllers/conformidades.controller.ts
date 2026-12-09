@@ -1,3 +1,5 @@
+import { odooUserIdsDeResponsables } from '../config/responsablesTicket.js';
+import { ticketIdsDeResponsables } from '../services/ticketResponsable.service.js';
 import { buscarHojaPrevia } from '../services/duplicidadUnidad.service.js';
 import { audit } from '../services/audit.service.js';
 import type { Request, Response } from 'express';
@@ -551,7 +553,7 @@ export const setAltaConformidad = asyncHandler(async (req: Request, res: Respons
 
 // Filtro y orden del listado del panel. Lo comparten el listado y la exportación a Excel: lo que se exporta es exactamente lo que
 // el listado muestra con los mismos filtros.
-function armarFiltroListado(req: Request, query: Omit<ListConformidadesQuery, 'page' | 'pageSize'>) {
+async function armarFiltroListado(req: Request, query: Omit<ListConformidadesQuery, 'page' | 'pageSize'>) {
   const filter: Record<string, unknown> = { deletedAt: null };
 
   if (req.user!.role === 'tecnico') {
@@ -575,6 +577,9 @@ function armarFiltroListado(req: Request, query: Omit<ListConformidadesQuery, 'p
   if (query.validacionUnidad) filter['validacionUnidad.estado'] = query.validacionUnidad;
   if (query.altaMesaAyuda) filter['altaEquipo.mesaAyuda.checked'] = query.altaMesaAyuda === 'hecho';
   if (query.altaCoordinacion) filter['altaEquipo.coordinacion.checked'] = query.altaCoordinacion === 'hecho';
+  // Tickets cuyo responsable actual en Odoo es la persona elegida (coordinación o mesa de ayuda). Se consulta a Odoo (con caché corto).
+  const responsablesOdoo = odooUserIdsDeResponsables(query.ticketResponsable);
+  if (responsablesOdoo.length > 0) filter['ticketOdoo.odooId'] = { $in: await ticketIdsDeResponsables(responsablesOdoo) };
   if (query.matricula) filter.matricula = new RegExp(escapeRegExp(query.matricula), 'i');
   if (query.imei) filter['equipo.imei'] = new RegExp(escapeRegExp(query.imei), 'i');
   if (query.numero) filter.numero = new RegExp(escapeRegExp(query.numero), 'i');
@@ -616,7 +621,7 @@ function armarFiltroListado(req: Request, query: Omit<ListConformidadesQuery, 'p
 
 export const listConformidades = asyncHandler(async (req: Request, res: Response) => {
   const query = req.query as unknown as ListConformidadesQuery;
-  const { filter, sort } = armarFiltroListado(req, query);
+  const { filter, sort } = await armarFiltroListado(req, query);
 
   const skip = (query.page - 1) * query.pageSize;
   const [data, total] = await Promise.all([
@@ -638,7 +643,7 @@ export const listConformidades = asyncHandler(async (req: Request, res: Response
 // LIMITE_FILAS_EXPORT conformidades; `recortado` avisa si había más.
 export const exportConformidades = asyncHandler(async (req: Request, res: Response) => {
   const query = req.query as unknown as ExportConformidadesQuery;
-  const { filter, sort } = armarFiltroListado(req, query);
+  const { filter, sort } = await armarFiltroListado(req, query);
 
   const [docs, total] = await Promise.all([
     ConformidadModel.find(filter)
