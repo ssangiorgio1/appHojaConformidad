@@ -536,6 +536,16 @@ export interface HojaExport {
   nombre: string;
   encabezados: string[];
   filas: Array<Array<string | number>>;
+  // Tablas extra que van en la MISMA hoja, debajo de la principal (cada una con su título y su encabezado).
+  secciones?: Array<{ titulo: string; encabezados: string[]; filas: Array<Array<string | number>> }>;
+}
+
+// Respuesta de GET /api/reportes/tecnicos/trabajos/export: el Excel de trabajos de un técnico en un período (conformidades, visitas fallidas
+// y retiros de equipo en una sola hoja).
+export interface ExportTrabajosTecnicoRespuesta {
+  tecnico: string;
+  hojas: HojaExport[];
+  resumen: { trabajos: number; fallidas: number; retiros: number; madrugada: number };
 }
 
 // Respuesta de GET /api/conformidades/export: todo lo que muestra el listado con los filtros del momento, en las hojas del Excel

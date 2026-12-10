@@ -14,6 +14,7 @@ import type {
   RetiroEquipoDoc,
   CargaPreparacion,
   ExportConformidadesRespuesta,
+  ExportTrabajosTecnicoRespuesta,
   IncidenciaDestinatario,
   ListSubtareaIncidenciasQuery,
   OdooTechnician,
@@ -136,6 +137,10 @@ export function listRetirosEquipo(idToken: string, query: ListRetirosEquipoQuery
 }
 
 // PDF del acta (el mismo que se adjunta al ticket de Odoo), como binario: no pasa por apiFetch porque esa función asume JSON.
+export function setAltaRetiroEquipo(idToken: string, id: string, area: 'mesaAyuda' | 'coordinacion', checked: boolean) {
+  return apiFetch<RetiroEquipoDoc>(`/api/retiros-equipo/${id}/alta`, idToken, { method: 'POST', body: { area, checked } });
+}
+
 export async function getRetiroEquipoPdf(idToken: string, id: string): Promise<Blob> {
   const res = await fetch(`${API_URL}/api/retiros-equipo/${id}/pdf`, { headers: { Authorization: `Bearer ${idToken}` } });
   if (!res.ok) {
@@ -296,6 +301,11 @@ export function getReporteTecnicos(idToken: string, query: ReporteVisitasQuery =
   return apiFetch<{ data: ReporteTecnico[] }>(`/api/reportes/tecnicos${reporteVisitasQueryString(query)}`, idToken).then(
     (r) => r.data,
   );
+}
+
+// Excel de trabajos de UN técnico en un período: trabajos hechos, visitas fallidas y retiros (ver exportTrabajosTecnico en el API).
+export function exportTrabajosTecnico(idToken: string, query: { tecnicoId: string; fechaDesde: string; fechaHasta: string }) {
+  return apiFetch<ExportTrabajosTecnicoRespuesta>(`/api/reportes/tecnicos/trabajos/export${reporteVisitasQueryString(query)}`, idToken);
 }
 
 export function listVisitasAbiertas(idToken: string) {
