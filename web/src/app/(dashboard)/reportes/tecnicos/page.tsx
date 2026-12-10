@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+import { MultiSelectBuscable } from '@/components/ui/MultiSelectBuscable';
 import { Pagination } from '@/components/ui/Pagination';
 import { Button } from '@/components/ui/Button';
 import { IconDownload, IconX } from '@/components/ui/Icons';
@@ -38,7 +38,10 @@ const ESTADO_TONE: Record<NonNullable<ReporteVisita['estado']>, BadgeTone> = {
 const PAGE_SIZE = 20;
 
 export default function ReportesTecnicosPage() {
-  const [tecnicoId, setTecnicoId] = useState('');
+  // Uno o varios técnicos; el Excel de trabajos pide exactamente uno.
+  const [tecnicoIds, setTecnicoIds] = useState<string[]>([]);
+  const tecnicoIdsParam = tecnicoIds.join(',');
+  const tecnicoId = tecnicoIds.length === 1 ? tecnicoIds[0] : '';
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
   const [page, setPage] = useState(1);
@@ -48,6 +51,13 @@ export default function ReportesTecnicosPage() {
 
   const { data: usuariosData } = useApiData((idToken) => listUsuarios(idToken), []);
   const tecnicos = useMemo(() => (usuariosData ?? []).filter((u) => u.role === 'tecnico'), [usuariosData]);
+  const tecnicoOpciones = useMemo(
+    () =>
+      tecnicos
+        .map((u) => ({ value: u._id, label: u.nombre || u.email }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' })),
+    [tecnicos],
+  );
 
   const {
     data: visitas,
@@ -57,13 +67,13 @@ export default function ReportesTecnicosPage() {
   } = useApiData(
     (idToken) =>
       getReporteVisitas(idToken, {
-        tecnicoId: tecnicoId || undefined,
+        tecnicoId: tecnicoIdsParam || undefined,
         fechaDesde: fechaDesde || undefined,
         fechaHasta: fechaHasta || undefined,
         page,
         pageSize: PAGE_SIZE,
       }),
-    [tecnicoId, fechaDesde, fechaHasta, page],
+    [tecnicoIdsParam, fechaDesde, fechaHasta, page],
   );
 
   const {
@@ -73,15 +83,19 @@ export default function ReportesTecnicosPage() {
   } = useApiData(
     (idToken) =>
       getReporteTecnicos(idToken, {
-        tecnicoId: tecnicoId || undefined,
+        tecnicoId: tecnicoIdsParam || undefined,
         fechaDesde: fechaDesde || undefined,
         fechaHasta: fechaHasta || undefined,
       }),
-    [tecnicoId, fechaDesde, fechaHasta],
+    [tecnicoIdsParam, fechaDesde, fechaHasta],
   );
 
   const activeFilters = [
-    tecnicoId && { key: 'tecnico', label: `Técnico: ${tecnicos.find((t) => t._id === tecnicoId)?.nombre ?? tecnicoId}`, onRemove: () => setTecnicoId('') },
+    tecnicoIds.length > 0 && {
+      key: 'tecnico',
+      label: `${tecnicoIds.length === 1 ? 'Técnico' : 'Técnicos'}: ${tecnicoIds.map((id) => tecnicos.find((t) => t._id === id)?.nombre ?? id.slice(-6)).join(', ')}`,
+      onRemove: () => setTecnicoIds([]),
+    },
     fechaDesde && { key: 'desde', label: `Desde: ${fechaDesde}`, onRemove: () => setFechaDesde('') },
     fechaHasta && { key: 'hasta', label: `Hasta: ${fechaHasta}`, onRemove: () => setFechaHasta('') },
   ].filter((f): f is { key: string; label: string; onRemove: () => void } => Boolean(f));
@@ -114,7 +128,7 @@ export default function ReportesTecnicosPage() {
 
   function clearAllFilters() {
     setPage(1);
-    setTecnicoId('');
+    setTecnicoIds([]);
     setFechaDesde('');
     setFechaHasta('');
   }
@@ -149,20 +163,18 @@ export default function ReportesTecnicosPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <div className="mb-1 text-[10.5px] font-extrabold uppercase tracking-wide text-muted">Técnico</div>
-            <Select
-              value={tecnicoId}
-              onChange={(e) => {
+            <MultiSelectBuscable
+              opciones={tecnicoOpciones}
+              seleccionados={tecnicoIds}
+              onChange={(ids) => {
                 setPage(1);
-                setTecnicoId(e.target.value);
+                setTecnicoIds(ids);
               }}
-            >
-              <option value="">Todos</option>
-              {tecnicos.map((t) => (
-                <option key={t._id} value={t._id}>
-                  {t.nombre || t.email}
-                </option>
-              ))}
-            </Select>
+              todosLabel="Todos"
+              plural="técnicos"
+              buscarPlaceholder="Escribí el nombre del técnico..."
+              sinResultadosLabel="Ningún técnico coincide"
+            />
           </div>
           <div>
             <div className="mb-1 text-[10.5px] font-extrabold uppercase tracking-wide text-muted">Desde</div>
@@ -195,7 +207,7 @@ export default function ReportesTecnicosPage() {
           </Button>
           <div className="text-[11.5px] font-semibold text-muted">
             {!tecnicoId || !fechaDesde || !fechaHasta
-              ? 'Elegí un técnico y las fechas desde/hasta: incluye trabajos, visitas fallidas y retiros de equipo del período.'
+              ? 'Elegí un solo técnico y las fechas desde/hasta: incluye trabajos, visitas fallidas y retiros de equipo del período.'
               : 'Trabajos, visitas fallidas y retiros de equipo del período (la madrugada cuenta como del día anterior).'}
           </div>
           {resultadoExport && <div className={`w-full text-[12px] font-bold ${resultadoExport.error ? 'text-bad' : 'text-ok'}`}>{resultadoExport.texto}</div>}

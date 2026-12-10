@@ -3,6 +3,7 @@ import { VisitaNotificacionModel } from '../models/VisitaNotificacion.js';
 import { UsuarioModel } from '../models/Usuario.js';
 import { getTechnicianTaskStats, arDateToOdooUtc } from './calendarTask.service.js';
 import type { ReporteVisitasQuery } from '../schemas/reporte.schema.js';
+import { tecnicoIdsDeQuery } from './conformidadesExport.service.js';
 import { minutosSuspendidosEn, type SuspensionVisita } from './suspensionVisita.js';
 
 function minutosEntre(a: Date | null | undefined, b: Date | null | undefined): number | null {
@@ -95,7 +96,9 @@ function fechaRangeFilter(query: ReporteVisitasQuery): Record<string, Date> | nu
 // sitio, que salen todos del propio viaje.
 export async function getReporteVisitas(query: ReporteVisitasQuery) {
   const filter: Record<string, unknown> = { enCaminoAt: { $ne: null } };
-  if (query.tecnicoId) filter.tecnicoId = query.tecnicoId;
+  // Uno o varios técnicos (ids separados por coma).
+  const tecnicoIds = tecnicoIdsDeQuery(query.tecnicoId);
+  if (tecnicoIds) filter.tecnicoId = { $in: tecnicoIds };
   const rango = fechaRangeFilter(query);
   if (rango) filter.enCaminoAt = { $ne: null, ...rango };
 
@@ -224,7 +227,8 @@ function resolveTaskDateRange(query: ReporteVisitasQuery): { from: string; to: s
 // — son dos fuentes de datos distintas, cruzadas acá por técnico.
 export async function getReporteTecnicos(query: ReporteVisitasQuery): Promise<ReporteTecnico[]> {
   const tecnicoFilter: Record<string, unknown> = { role: 'tecnico' };
-  if (query.tecnicoId) tecnicoFilter._id = query.tecnicoId;
+  const tecnicoIds = tecnicoIdsDeQuery(query.tecnicoId);
+  if (tecnicoIds) tecnicoFilter._id = { $in: tecnicoIds };
   const tecnicos = await UsuarioModel.find(tecnicoFilter).select('nombre odooUserId').lean();
   if (!tecnicos.length) return [];
 
