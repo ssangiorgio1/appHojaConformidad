@@ -12,6 +12,7 @@ import { MultiSelectBuscable } from '@/components/ui/MultiSelectBuscable';
 import { Button } from '@/components/ui/Button';
 import { IconAlertTriangle, IconChevronDown, IconClock, IconDownload, IconEye, IconSearch, IconX } from '@/components/ui/Icons';
 import { AltaCheckToggle, canToggleAlta } from '@/components/AltaCheckToggle';
+import { RESPONSABLES_TICKET_OPCIONES } from '@/lib/responsablesTicket';
 import { ConformidadResumenBody } from '@/components/ConformidadResumen';
 import { TicketOdooLink } from '@/components/TicketOdooLink';
 import { exportConformidades, listConformidades, listUsuarios, setAltaConformidad } from '@/lib/api';
@@ -46,14 +47,6 @@ const MAX_TANDAS_INICIALES = 8;
 // entrando desde el menú el listado arranca limpio.
 const VISTA_KEY = 'wara.panel.conformidades.vista';
 const VISTA_VIGENCIA_MS = 30 * 60_000;
-
-// Responsables de ticket (helpdesk.ticket.user_id en Odoo) por los que se filtra: coordinación, separada en sus dos personas, y mesa de ayuda. Las claves
-// son las de api/src/config/responsablesTicket.ts (ahí están los ids de Odoo): si cambia una, cambiarla en los dos lados.
-const RESPONSABLES_TICKET_OPCIONES = [
-  { value: 'analia', label: 'Analía Arenas (Coordinación)' },
-  { value: 'cinthya', label: 'Cinthya Ponce (Coordinación)' },
-  { value: 'mesa_ayuda', label: 'Mesa de Ayuda' },
-];
 
 interface VistaGuardada {
   search: string;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { env } from '../config/env.js';
+import { CLAVES_RESPONSABLE_TICKET } from '../config/responsablesTicket.js';
 
 const fechaField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'fecha must be YYYY-MM-DD');
 
@@ -85,7 +86,21 @@ export const listRetirosEquipoQuerySchema = z.object({
   tecnicoId: z.string().max(2000).optional(),
   // Unidad, cliente, N° de equipo, IMEI, quién entrega o N° de ticket de Odoo (con o sin "#").
   search: z.string().max(100).optional(),
+  // Mismos filtros que el listado de conformidades: alta de mesa de ayuda / coordinación y responsable actual del ticket en Odoo
+  // (claves separadas por coma, ver config/responsablesTicket.ts).
+  altaMesaAyuda: z.enum(['pendiente', 'hecho']).optional(),
+  altaCoordinacion: z.enum(['pendiente', 'hecho']).optional(),
+  ticketResponsable: z
+    .string()
+    .max(100)
+    .refine((v) => v.split(',').every((c) => (CLAVES_RESPONSABLE_TICKET as string[]).includes(c.trim())), 'ticketResponsable inválido')
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
 });
+export const altaRetiroEquipoSchema = z.object({
+  area: z.enum(['mesaAyuda', 'coordinacion']),
+  checked: z.boolean(),
+});
+export type AltaRetiroEquipoInput = z.infer<typeof altaRetiroEquipoSchema>;
 export type ListRetirosEquipoQuery = z.infer<typeof listRetirosEquipoQuerySchema>;

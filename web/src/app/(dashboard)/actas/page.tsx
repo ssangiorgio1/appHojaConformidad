@@ -8,12 +8,14 @@ import { Select } from '@/components/ui/Select';
 import { MultiSelectBuscable } from '@/components/ui/MultiSelectBuscable';
 import { Pagination } from '@/components/ui/Pagination';
 import { IconChevronDown, IconDocument, IconSearch, IconX } from '@/components/ui/Icons';
-import { getRetiroEquipoPdf, listRetirosEquipo, listUsuarios } from '@/lib/api';
+import { getRetiroEquipoPdf, listRetirosEquipo, listUsuarios, setAltaRetiroEquipo } from '@/lib/api';
 import { useApiData } from '@/lib/useApiData';
 import { useAuth } from '@/auth/AuthContext';
 import { formatFechaHora, formatIsoDateTime } from '@/lib/format';
 import { TareaIdLink, TicketIdLink } from '@/components/TicketOdooLink';
+import { AltaCheckToggle, canToggleAlta } from '@/components/AltaCheckToggle';
 import { ReporteUnidad } from '@/components/ReporteUnidad';
+import { RESPONSABLES_TICKET_OPCIONES } from '@/lib/responsablesTicket';
 import Link from 'next/link';
 import type { EstadoEquipoRetiro, ModalidadRetiro, RetiroEquipoDoc } from '@/lib/types';
 
@@ -64,7 +66,28 @@ function EstadoPdfTicket({ a }: { a: RetiroEquipoDoc }) {
   return <span className="text-muted">Pendiente de adjuntar al ticket <TicketIdLink id={a.ticketOdooId} /></span>;
 }
 
-function DetalleActa({ a }: { a: RetiroEquipoDoc }) {
+// Qué pasó, en una frase: quién sacó el equipo y cómo llegó a WARA (el cliente lo desinstaló y lo entregó, o lo dejó para que lo retiren).
+function queSeHizo(a: RetiroEquipoDoc): string {
+  const entrega = a.entrega ?? {};
+  if (a.equipoExtraviado) return 'El cliente ya había desinstalado el equipo por su cuenta, pero no lo encuentra o lo extravió: no se recibió ningún equipo.';
+  if (a.modalidad === 'entrega') {
+    return `El cliente desinstaló el equipo por su cuenta y se lo entregó al técnico${entrega.nombre ? ` (entrega: ${entrega.nombre})` : ''}.`;
+  }
+  const donde = [entrega.nombre && `con ${entrega.nombre}`, entrega.lugar && `en ${entrega.lugar}`].filter(Boolean).join(' ');
+  return `El cliente dejó el equipo para que WARA lo retire${donde ? `: queda ${donde}` : ''}.`;
+}
+
+function DetalleActa({
+  a,
+  usuarioRole,
+  usuarioNombre,
+  onToggleAlta,
+}: {
+  a: RetiroEquipoDoc;
+  usuarioRole: string | undefined;
+  usuarioNombre: (usuarioId: string) => string;
+  onToggleAlta: (a: RetiroEquipoDoc, area: 'mesaAyuda' | 'coordinacion', checked: boolean) => Promise<void>;
+}) {
   const recibidos = (a.adicionales ?? []).filter((x) => x.recibido).map((x) => x.nombre);
   const faltantes = (a.adicionales ?? []).filter((x) => !x.recibido).map((x) => x.nombre);
   const extras = a.equiposExtra ?? [];
@@ -72,6 +95,10 @@ function DetalleActa({ a }: { a: RetiroEquipoDoc }) {
   const fotos = a.fotos ?? [];
   return (
     <div className="flex flex-col gap-3">
+      <div className="rounded-md border border-line bg-surface px-3 py-2 text-[12.5px] font-semibold">
+        <span className="mr-1.5 text-[10.5px] font-extrabold uppercase tracking-wide text-muted">Qué se hizo</span>
+        {queSeHizo(a)}
+      </div>
       <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
         <Dato etiqueta={a.modalidad === 'entrega' ? 'Quién entrega' : 'Queda con'}>{entrega.nombre || '—'}</Dato>
         <Dato etiqueta="Teléfono">{entrega.telefono || '—'}</Dato>
@@ -122,6 +149,18 @@ function DetalleActa({ a }: { a: RetiroEquipoDoc }) {
             )}
           </Dato>
         )}
+        {(['mesaAyuda', 'coordinacion'] as const).map((area) => (
+          <Dato key={area} etiqueta={`Alta · ${area === 'mesaAyuda' ? 'Mesa de ayuda' : 'Coordinación'}`}>
+            <AltaCheckToggle
+              area={area}
+              value={a.altaEquipo?.[area] ?? { checked: false, usuarioId: null, fecha: null }}
+              canToggle={canToggleAlta(usuarioRole, area)}
+              usuarioNombre={usuarioNombre}
+              onToggle={(checked) => onToggleAlta(a, area, checked)}
+              showDetail
+            />
+          </Dato>
+        ))}
         <Dato etiqueta="Tarea de Odoo">
           <TareaIdLink id={a.tareaOdooId} />
           {a.subtareaOdooId ? <span className="text-muted"> · <TareaIdLink id={a.subtareaOdooId} prefijo="unidad " /></span> : null}
@@ -159,11 +198,14 @@ function DetalleActa({ a }: { a: RetiroEquipoDoc }) {
 }
 
 export default function ActasPage() {
-  const { getIdToken } = useAuth();
+  const { getIdToken, usuario } = useAuth();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [modalidad, setModalidad] = useState<ModalidadRetiro | ''>('');
   const [tecnicoIds, setTecnicoIds] = useState<string[]>([]);
+  const [responsables, setResponsables] = useState<string[]>([]);
+  const [altaMesaAyuda, setAltaMesaAyuda] = useState<'pendiente' | 'hecho' | ''>('');
+  const [altaCoordinacion, setAltaCoordinacion] = useState<'pendiente' | 'hecho' | ''>('');
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
   const [page, setPage] = useState(1);
@@ -194,10 +236,15 @@ export default function ActasPage() {
         .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' })),
     [usuariosData],
   );
+  const usuarioNombre = useMemo(() => {
+    const map = new Map((usuariosData ?? []).map((u) => [u._id, u.nombre || u.email]));
+    return (usuarioId: string) => map.get(usuarioId) ?? usuarioId.slice(-6);
+  }, [usuariosData]);
   const tecnicoNombrePorId = useMemo(() => new Map(tecnicoOpciones.map((o) => [o.value, o.label])), [tecnicoOpciones]);
 
   const tecnicoIdsParam = tecnicoIds.join(',');
-  const { data, loading, error } = useApiData(
+  const responsablesParam = responsables.join(',');
+  const { data, loading, error, setData } = useApiData(
     (idToken) =>
       listRetirosEquipo(idToken, {
         page,
@@ -205,11 +252,20 @@ export default function ActasPage() {
         search: debouncedSearch || undefined,
         modalidad: modalidad || undefined,
         tecnicoId: tecnicoIdsParam || undefined,
+        ticketResponsable: responsablesParam || undefined,
+        altaMesaAyuda: altaMesaAyuda || undefined,
+        altaCoordinacion: altaCoordinacion || undefined,
         fechaDesde: fechaDesde || undefined,
         fechaHasta: fechaHasta || undefined,
       }),
-    [page, debouncedSearch, modalidad, tecnicoIdsParam, fechaDesde, fechaHasta],
+    [page, debouncedSearch, modalidad, tecnicoIdsParam, responsablesParam, altaMesaAyuda, altaCoordinacion, fechaDesde, fechaHasta],
   );
+
+  // Se reemplaza solo el acta tocada con la respuesta del servidor (sin recargar la lista ni perder las filas desplegadas).
+  async function handleToggleAlta(a: RetiroEquipoDoc, area: 'mesaAyuda' | 'coordinacion', checked: boolean) {
+    const updated = await setAltaRetiroEquipo(await getIdToken(), a._id, area, checked);
+    setData((prev) => (prev ? { ...prev, data: prev.data.map((x) => (x._id === a._id ? { ...x, altaEquipo: updated.altaEquipo } : x)) } : prev));
+  }
 
   function toggleExpanded(id: string) {
     setExpandedIds((prev) => {
@@ -257,17 +313,27 @@ export default function ActasPage() {
           label: `${tecnicoIds.length === 1 ? 'Técnico' : 'Técnicos'}: ${tecnicoIds.map((id) => tecnicoNombrePorId.get(id) ?? id.slice(-6)).join(', ')}`,
           onRemove: () => setTecnicoIds([]),
         },
+        responsables.length > 0 && {
+          key: 'responsables',
+          label: `Ticket asignado a: ${responsables.map((c) => RESPONSABLES_TICKET_OPCIONES.find((o) => o.value === c)?.label ?? c).join(', ')}`,
+          onRemove: () => setResponsables([]),
+        },
+        altaMesaAyuda && { key: 'altaMA', label: `Alta MA: ${altaMesaAyuda === 'hecho' ? 'Hecho' : 'Pendiente'}`, onRemove: () => setAltaMesaAyuda('') },
+        altaCoordinacion && { key: 'altaCoord', label: `Alta Coord: ${altaCoordinacion === 'hecho' ? 'Hecho' : 'Pendiente'}`, onRemove: () => setAltaCoordinacion('') },
         modalidad && { key: 'modalidad', label: MODALIDAD_LABEL[modalidad], onRemove: () => setModalidad('') },
         fechaDesde && { key: 'desde', label: `Desde ${formatFechaHora(fechaDesde)}`, onRemove: () => setFechaDesde('') },
         fechaHasta && { key: 'hasta', label: `Hasta ${formatFechaHora(fechaHasta)}`, onRemove: () => setFechaHasta('') },
       ].filter((f): f is { key: string; label: string; onRemove: () => void } => Boolean(f)),
-    [search, tecnicoIds, modalidad, fechaDesde, fechaHasta, tecnicoNombrePorId],
+    [search, tecnicoIds, responsables, altaMesaAyuda, altaCoordinacion, modalidad, fechaDesde, fechaHasta, tecnicoNombrePorId],
   );
 
   function limpiarFiltros() {
     setPage(1);
     setSearch('');
     setTecnicoIds([]);
+    setResponsables([]);
+    setAltaMesaAyuda('');
+    setAltaCoordinacion('');
     setModalidad('');
     setFechaDesde('');
     setFechaHasta('');
@@ -346,6 +412,52 @@ export default function ActasPage() {
               buscarPlaceholder="Escribí el nombre del técnico..."
               sinResultadosLabel="Ningún técnico coincide"
             />
+          </div>
+
+          <div>
+            <div className="mb-1 text-[10.5px] font-extrabold uppercase tracking-wide text-muted">Ticket asignado a</div>
+            <MultiSelectBuscable
+              opciones={RESPONSABLES_TICKET_OPCIONES}
+              seleccionados={responsables}
+              onChange={(v) => {
+                setPage(1);
+                setResponsables(v);
+              }}
+              todosLabel="Todos"
+              plural="personas"
+              buscarPlaceholder="Escribí el nombre..."
+              sinResultadosLabel="Nadie coincide"
+            />
+          </div>
+
+          <div>
+            <div className="mb-1 text-[10.5px] font-extrabold uppercase tracking-wide text-muted">Alta mesa de ayuda</div>
+            <Select
+              value={altaMesaAyuda}
+              onChange={(e) => {
+                setPage(1);
+                setAltaMesaAyuda(e.target.value as 'pendiente' | 'hecho' | '');
+              }}
+            >
+              <option value="">Todos</option>
+              <option value="pendiente">Pendiente</option>
+              <option value="hecho">Hecho</option>
+            </Select>
+          </div>
+
+          <div>
+            <div className="mb-1 text-[10.5px] font-extrabold uppercase tracking-wide text-muted">Alta coordinación</div>
+            <Select
+              value={altaCoordinacion}
+              onChange={(e) => {
+                setPage(1);
+                setAltaCoordinacion(e.target.value as 'pendiente' | 'hecho' | '');
+              }}
+            >
+              <option value="">Todos</option>
+              <option value="pendiente">Pendiente</option>
+              <option value="hecho">Hecho</option>
+            </Select>
           </div>
 
           <div>
@@ -447,7 +559,7 @@ export default function ActasPage() {
               </div>
               {expanded && (
                 <div className="border-t border-line bg-bg p-4">
-                  <DetalleActa a={a} />
+                  <DetalleActa a={a} usuarioRole={usuario?.role} usuarioNombre={usuarioNombre} onToggleAlta={handleToggleAlta} />
                 </div>
               )}
             </Card>
@@ -462,9 +574,9 @@ export default function ActasPage() {
 
       <Card className="hidden p-2.5 pb-4 lg:block">
         <div className="overflow-x-auto">
-          <div className="min-w-[1100px]">
-            <div className="grid grid-cols-[32px_1.3fr_1.4fr_0.8fr_1.4fr_1fr_1.2fr_1fr_60px] pb-2.5 pt-4">
-              {['', 'Unidad', 'Cliente', 'Ticket', 'Tipo', 'Equipo', 'Técnico', 'Fecha', ''].map((h, i) => (
+          <div className="min-w-[1300px]">
+            <div className="grid grid-cols-[32px_1.3fr_1.4fr_0.8fr_1.4fr_1fr_1.2fr_1fr_0.9fr_0.9fr_60px] pb-2.5 pt-4">
+              {['', 'Unidad', 'Cliente', 'Ticket', 'Tipo', 'Equipo', 'Técnico', 'Fecha', 'Alta MA', 'Alta Coord', ''].map((h, i) => (
                 <div key={i} className="px-3.5 text-[11px] font-extrabold uppercase tracking-wide text-muted">
                   {h}
                 </div>
@@ -488,7 +600,7 @@ export default function ActasPage() {
                         if (target?.closest('button, a, input, [role="button"], label')) return;
                         toggleExpanded(a._id);
                       }}
-                      className="grid cursor-pointer grid-cols-[32px_1.3fr_1.4fr_0.8fr_1.4fr_1fr_1.2fr_1fr_60px] items-center hover:bg-neutral-50/70"
+                      className="grid cursor-pointer grid-cols-[32px_1.3fr_1.4fr_0.8fr_1.4fr_1fr_1.2fr_1fr_0.9fr_0.9fr_60px] items-center hover:bg-neutral-50/70"
                     >
                       <div className="flex justify-center">
                         <button
@@ -511,12 +623,25 @@ export default function ActasPage() {
                       <div className="p-3.5 text-[13px] font-semibold">{equipoResumen(a)}</div>
                       <div className="p-3.5 text-[13px] font-semibold text-muted">{nombreTecnico(a)}</div>
                       <div className="p-3.5 text-[13px] font-semibold text-muted">{formatIsoDateTime(a.createdAt)}</div>
+                      {(['mesaAyuda', 'coordinacion'] as const).map((area) => (
+                        <div key={area} className="p-3.5">
+                          <AltaCheckToggle
+                            area={area}
+                            value={a.altaEquipo?.[area] ?? { checked: false, usuarioId: null, fecha: null }}
+                            canToggle={canToggleAlta(usuario?.role, area) && expanded}
+                            usuarioNombre={usuarioNombre}
+                            onToggle={(checked) => handleToggleAlta(a, area, checked)}
+                            titleOverride={canToggleAlta(usuario?.role, area) && !expanded ? 'Desplegá la fila (flecha a la izquierda) para revisar el acta antes de marcarla.' : undefined}
+                            showDetail
+                          />
+                        </div>
+                      ))}
                       <div className="p-3.5">{botonPdf(a)}</div>
                     </div>
 
                     {expanded && (
                       <div className="border-t border-line bg-bg px-4 py-4">
-                        <DetalleActa a={a} />
+                        <DetalleActa a={a} usuarioRole={usuario?.role} usuarioNombre={usuarioNombre} onToggleAlta={handleToggleAlta} />
                       </div>
                     )}
                   </div>

@@ -32,6 +32,24 @@ const FotoRetiroSchema = new Schema(
   { _id: false },
 );
 
+// Alta del equipo en el sistema correspondiente: mismo check manual por área que en Conformidad (quién y cuándo).
+const AltaCheckSchema = new Schema(
+  {
+    checked: { type: Boolean, default: false },
+    usuarioId: { type: Schema.Types.ObjectId, ref: 'Usuario', default: null },
+    fecha: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
+const AltaEquipoSchema = new Schema(
+  {
+    mesaAyuda: { type: AltaCheckSchema, default: () => ({}) },
+    coordinacion: { type: AltaCheckSchema, default: () => ({}) },
+  },
+  { _id: false },
+);
+
 const RetiroEquipoSchema = new Schema(
   {
     // uuid generado en el dispositivo: el envío sin señal es idempotente (mismo criterio que SubtareaIncidencia).
@@ -67,6 +85,7 @@ const RetiroEquipoSchema = new Schema(
     reinstalaEnOtraUnidad: { type: Boolean, default: false },
     // El cliente avisó que ya había desinstalado el equipo pero no lo encuentra o lo extravió (solo modalidad 'entrega'): no hay equipo que recibir.
     equipoExtraviado: { type: Boolean, default: false },
+    altaEquipo: { type: AltaEquipoSchema, default: () => ({}) },
     firma: { type: FirmaRetiroSchema, default: null },
     fotos: { type: [FotoRetiroSchema], default: [] },
     // Resultado del envío del PDF al ticket (best-effort: no bloquea el guardado).

@@ -1,5 +1,6 @@
 import { executeKw } from '../config/odoo.js';
 import { ConformidadModel } from '../models/Conformidad.js';
+import { RetiroEquipoModel } from '../models/RetiroEquipo.js';
 import { HttpError } from '../middleware/error.middleware.js';
 import { withTimeout } from './odooErrors.js';
 
@@ -16,16 +17,24 @@ export function limpiarCacheTicketResponsable() {
   cache.clear();
 }
 
-// Ids (helpdesk.ticket) de los tickets con hoja cuyo responsable en Odoo es alguno de `odooUserIds`.
-export async function ticketIdsDeResponsables(odooUserIds: number[]): Promise<number[]> {
+export type OrigenTickets = 'conformidades' | 'retiros';
+
+async function ticketsConDocumento(origen: OrigenTickets): Promise<number[]> {
+  const ids =
+    origen === 'retiros'
+      ? await RetiroEquipoModel.distinct('ticketOdooId', { ticketOdooId: { $ne: null } })
+      : await ConformidadModel.distinct('ticketOdoo.odooId', { deletedAt: null, 'ticketOdoo.odooId': { $ne: null } });
+  return (ids as unknown[]).filter((x): x is number => typeof x === 'number');
+}
+
+// Ids (helpdesk.ticket) de los tickets con hoja (o con acta de retiro, según `origen`) cuyo responsable en Odoo es alguno de `odooUserIds`.
+export async function ticketIdsDeResponsables(odooUserIds: number[], origen: OrigenTickets = 'conformidades'): Promise<number[]> {
   if (odooUserIds.length === 0) return [];
-  const clave = [...odooUserIds].sort((a, b) => a - b).join(',');
+  const clave = `${origen}:${[...odooUserIds].sort((a, b) => a - b).join(',')}`;
   const hit = cache.get(clave);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.ids;
 
-  const conHoja = ((await ConformidadModel.distinct('ticketOdoo.odooId', { deletedAt: null, 'ticketOdoo.odooId': { $ne: null } })) as unknown[]).filter(
-    (x): x is number => typeof x === 'number',
-  );
+  const conHoja = await ticketsConDocumento(origen);
   const out: number[] = [];
   try {
     for (let i = 0; i < conHoja.length; i += LOTE) {

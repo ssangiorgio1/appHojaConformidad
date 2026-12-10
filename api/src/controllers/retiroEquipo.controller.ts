@@ -1,7 +1,9 @@
 import type { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../middleware/error.middleware.js';
+import { odooUserIdsDeResponsables } from '../config/responsablesTicket.js';
 import { RetiroEquipoModel } from '../models/RetiroEquipo.js';
+import { ticketIdsDeResponsables } from '../services/ticketResponsable.service.js';
 import { UsuarioModel } from '../models/Usuario.js';
 import { pushReprogramacionToTicket } from '../services/odoo.service.js';
 import { buildRetiroEquipoPdfBuffer } from '../services/pdf.service.js';
@@ -12,7 +14,7 @@ import { tecnicoIdsDeQuery } from '../services/conformidadesExport.service.js';
 import { destinosDeActas } from '../services/cambioUnidadVinculo.service.js';
 import { notificarEstadoVisita } from '../services/telegram.service.js';
 import { markParentStageHechoIfAllChildrenResolved, markTaskStageHecho, markTaskStateHecho } from '../services/calendarTask.service.js';
-import type { CreateRetiroEquipoInput, ListRetirosEquipoQuery } from '../schemas/retiroEquipo.schema.js';
+import type { AltaRetiroEquipoInput, CreateRetiroEquipoInput, ListRetirosEquipoQuery } from '../schemas/retiroEquipo.schema.js';
 
 function esc(s: unknown): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -146,6 +148,12 @@ export const listRetirosEquipo = asyncHandler(async (req: Request, res: Response
     if (tecnicoIds) filter.tecnicoId = { $in: tecnicoIds };
   }
   if (query.search) filter.$or = condicionesDeBusqueda(query.search);
+  // 'pendiente' incluye las actas viejas que no tienen el campo.
+  if (query.altaMesaAyuda) filter['altaEquipo.mesaAyuda.checked'] = query.altaMesaAyuda === 'hecho' ? true : { $ne: true };
+  if (query.altaCoordinacion) filter['altaEquipo.coordinacion.checked'] = query.altaCoordinacion === 'hecho' ? true : { $ne: true };
+  // Tickets cuyo responsable actual en Odoo es la persona elegida (se consulta a Odoo, con caché corto).
+  const responsablesOdoo = odooUserIdsDeResponsables(query.ticketResponsable);
+  if (responsablesOdoo.length > 0) filter.ticketOdooId = { $in: await ticketIdsDeResponsables(responsablesOdoo, 'retiros') };
 
   const skip = (query.page - 1) * query.pageSize;
   const [data, total] = await Promise.all([
@@ -156,6 +164,27 @@ export const listRetirosEquipo = asyncHandler(async (req: Request, res: Response
   const destinos = await destinosDeActas(data.filter((a) => a.reinstalaEnOtraUnidad && a.clientId).map((a) => String(a.clientId)));
   const conDestino = data.map((a) => ({ ...a.toJSON(), ...(a.reinstalaEnOtraUnidad && a.clientId ? { destino: destinos.get(String(a.clientId)) ?? null } : {}) }));
   res.json({ data: conDestino, page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) });
+});
+
+// Check de alta por área (mesa de ayuda / coordinación): mismo criterio de roles que setAltaConformidad.
+export const setAltaRetiroEquipo = asyncHandler(async (req: Request, res: Response) => {
+  const { area, checked } = req.body as AltaRetiroEquipoInput;
+
+  const role = req.user!.role;
+  const allowedArea = role === 'mesa_ayuda' ? 'mesaAyuda' : role === 'coordinacion' ? 'coordinacion' : null;
+  if (allowedArea && area !== allowedArea) {
+    throw new HttpError(403, `Tu rol solo puede marcar el check de ${allowedArea === 'mesaAyuda' ? 'mesa de ayuda' : 'coordinación'}`);
+  }
+
+  const acta = await RetiroEquipoModel.findById(req.params.id);
+  if (!acta) throw new HttpError(404, 'Acta not found');
+
+  acta.altaEquipo![area] = checked
+    ? { checked: true, usuarioId: req.user!.usuarioId as never, fecha: new Date() }
+    : { checked: false, usuarioId: null, fecha: null };
+
+  await acta.save();
+  res.json(acta);
 });
 
 // PDF del acta para verla o descargarla desde el panel.

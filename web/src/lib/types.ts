@@ -507,6 +507,7 @@ export interface RetiroEquipoDoc {
   // El cliente avisó que ya había desinstalado el equipo, pero no lo encuentra o lo extravió: no se recibió ningún equipo.
   equipoExtraviado?: boolean;
   firma?: { url?: string; nombreFirmante?: string; motivo?: string; firmedAt?: string } | null;
+  altaEquipo?: AltaEquipo;
   fotos?: Array<{ url: string }>;
   // Envío del PDF del acta al ticket de Odoo (best-effort): cuándo salió, o por qué falló.
   pdfAt?: string | null;
@@ -524,6 +525,10 @@ export interface ListRetirosEquipoQuery {
   // Uno o varios técnicos: ids separados por coma ("a,b,c").
   tecnicoId?: string;
   search?: string;
+  altaMesaAyuda?: 'pendiente' | 'hecho';
+  altaCoordinacion?: 'pendiente' | 'hecho';
+  // Claves separadas por coma: "analia,cinthya,mesa_ayuda".
+  ticketResponsable?: string;
 }
 
 // Una hoja del Excel ya armada: texto, o número cuando es un dato para sumar o promediar. '' = celda vacía.
