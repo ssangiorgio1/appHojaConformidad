@@ -180,6 +180,11 @@ function checkRows(equipo: Record<string, unknown>, fields: readonly { key: stri
     .join('');
 }
 
+// Desinstalación de solo un sensor o módulo ("No es un equipo con N° de equipo"): no hay equipo que describir ni lugar donde estaba.
+function soloSensorRetiradoDe(record: PrintableConformidad): boolean {
+  return record.tipoServicio === 'desinstalacion' && Boolean((record.equipo as Record<string, unknown>).equipoRetiradoSinSerie);
+}
+
 function equipoGrid(record: PrintableConformidad): string {
   const equipo = record.equipo as Record<string, unknown>;
   // Una reparación que terminó en cambio de equipo (motivoIntervencion) se
@@ -201,6 +206,7 @@ function equipoGrid(record: PrintableConformidad): string {
   const adicionalesTitle = intervencionSinCambio && !record.instalaSensorModulo ? 'Elementos adicionales' : 'Elementos adicionales instalados';
   const controlTitle = record.tipoServicio === 'reparacion' ? 'Control de funcionamiento' : 'Control de instalación';
 
+  const soloSensorRetirado = soloSensorRetiradoDe(record);
   const retirados = ((equipo.elementosRetirados as string | undefined) ?? '').split(',').filter(Boolean);
   const retiradosCard = retirados.length
     ? equipCard(
@@ -229,7 +235,7 @@ function equipoGrid(record: PrintableConformidad): string {
 
   const cards = [
     intervenidosCard,
-    equipCard(datosEquipoTitle, fieldRows(equipo, datosEquipoFields, tipoServicio), "equip-card-wide"),
+    soloSensorRetirado ? '' : equipCard(datosEquipoTitle, fieldRows(equipo, datosEquipoFields, tipoServicio), "equip-card-wide"),
     equipCard('Sensores', fieldRows(equipo, byTitle['Sensores'].fields, tipoServicio)),
     // "Entradas / Salidas" (IO/AO y sus detalles) NO se imprime en la hoja: ni el SI/NO ni el detalle. Se ven solo en el
     // resumen del panel (ConformidadResumen, que lee EQUIP_GROUPS).
@@ -546,7 +552,7 @@ export async function buildPrintHtml(
     photosBlock(prePhotoSlotsFor(mode, record.tipoUnidad), record.pre.fotos, 'Fotos PRE', resolvePhotoSrc),
     soloPre
       ? ''
-      : photosBlock(postPhotoSlotsFor(mode, record.motivoIntervencion, record.tipoUnidad), record.post.fotos, 'Fotos POST', resolvePhotoSrc, fotosIntervenidosLabels(record)),
+      : photosBlock(postPhotoSlotsFor(mode, record.motivoIntervencion, record.tipoUnidad), soloSensorRetiradoDe(record) ? record.post.fotos.filter((f) => f.slotKey !== 'lugar_vacio') : record.post.fotos, 'Fotos POST', resolvePhotoSrc, fotosIntervenidosLabels(record)),
   ]);
   // Lo que escribe el técnico en el paso "Observaciones" del PRE — lo ve el
   // cliente. Foto.descripcion (qué encontró en la foto extra) es solo para el

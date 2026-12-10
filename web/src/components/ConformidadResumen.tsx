@@ -319,8 +319,13 @@ export function ConformidadResumenBody({ c, mostrarTicket = true }: { c: Conform
             </InfoField>
           )}
           <InfoField label="Matrícula">{c.matricula || '—'}</InfoField>
-          <InfoField label={`Modelo${equipoLabelSuffix}`}>{c.equipo.modelo || '—'}</InfoField>
-          <InfoField label={`IMEI${equipoLabelSuffix}`}>{c.equipo.imei || '—'}</InfoField>
+          {/* Desinstalación de solo un sensor o módulo: no hay equipo, así que no se muestran modelo ni IMEI. */}
+          {!(c.tipoServicio === 'desinstalacion' && c.equipo.equipoRetiradoSinSerie) && (
+            <>
+              <InfoField label={`Modelo${equipoLabelSuffix}`}>{c.equipo.modelo || '—'}</InfoField>
+              <InfoField label={`IMEI${equipoLabelSuffix}`}>{c.equipo.imei || '—'}</InfoField>
+            </>
+          )}
           {esSwap && (
             <>
               <InfoField label="Modelo (instalado)">{c.equipo.modeloInstalado || '—'}</InfoField>
