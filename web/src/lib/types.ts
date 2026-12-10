@@ -382,6 +382,8 @@ export interface ConformidadDoc {
   preFinalizadoAt?: string | null;
   completadoAt?: string | null;
   completoRecibidoAt?: string | null;
+  // Última llegada al servidor (el PRE, o el POST si ya está completa). Hojas anteriores: scripts/backfillLlegadaAt.ts del API.
+  llegadaAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -474,6 +476,8 @@ export interface ListConformidadesQuery {
   search?: string;
   altaMesaAyuda?: 'pendiente' | 'hecho';
   altaCoordinacion?: 'pendiente' | 'hecho';
+  // Orden del listado: por fecha del servicio (default) o por cuándo llegó la hoja al servidor.
+  orden?: 'servicio' | 'llegada';
   // Tickets cuyo responsable actual en Odoo es una o varias de estas personas: claves separadas por coma ("analia,cinthya,mesa_ayuda").
   ticketResponsable?: string;
   cambioEquipoPendiente?: boolean;

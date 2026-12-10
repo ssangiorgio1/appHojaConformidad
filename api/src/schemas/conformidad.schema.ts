@@ -327,6 +327,8 @@ export const listConformidadesQuerySchema = z.object({
   search: z.string().max(100).optional(),
   altaMesaAyuda: z.enum(['pendiente', 'hecho']).optional(),
   altaCoordinacion: z.enum(['pendiente', 'hecho']).optional(),
+  // Orden del listado: por fecha del servicio (default) o por cuándo llegó la hoja al servidor (el PRE, o el POST si ya está completa).
+  orden: z.enum(['servicio', 'llegada']).optional(),
   // Tickets que hoy tienen como responsable en Odoo a una o varias de estas personas: claves separadas por coma
   // ("analia,cinthya,mesa_ayuda", ver config/responsablesTicket.ts). Una clave desconocida es un error de validación.
   ticketResponsable: z

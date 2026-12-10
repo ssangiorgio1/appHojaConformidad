@@ -190,6 +190,7 @@ export const createConformidad = asyncHandler(async (req: Request, res: Response
     unidadNoRevisable: body.unidadNoRevisable ?? null,
     extravioEquipo: body.extravioEquipo ?? null,
     preFinalizadoAt: body.preFinalizadoAt ? new Date(body.preFinalizadoAt) : null,
+    llegadaAt: new Date(),
     ubicacionEquipo: body.ubicacionEquipo ?? '',
     cambioEquipoRazon: body.cambioEquipoRazon ?? null,
     cambioEquipoRazonDetalle: body.cambioEquipoRazonDetalle ?? '',
@@ -419,7 +420,10 @@ export const patchConformidad = asyncHandler(async (req: Request, res: Response)
   if (record.extravioEquipo && body.completadoAt && record.status === 'pendiente_post') record.status = 'completo';
 
   // Cuándo el servidor se enteró de que la hoja quedó completa (comparado con completadoAt = cuándo se firmó de verdad).
-  if (!wasCompleto && record.status === 'completo' && !record.completoRecibidoAt) record.completoRecibidoAt = new Date();
+  if (!wasCompleto && record.status === 'completo' && !record.completoRecibidoAt) {
+    record.completoRecibidoAt = new Date();
+    record.llegadaAt = record.completoRecibidoAt;
+  }
 
   if (body.equipo) Object.assign(record.equipo, body.equipo);
   if (body.noInstalados !== undefined) {
@@ -614,7 +618,9 @@ async function armarFiltroListado(req: Request, query: Omit<ListConformidadesQue
       ? { 'altaEquipo.mesaAyuda.fecha': -1 }
       : query.altaCoordinacion === 'hecho'
         ? { 'altaEquipo.coordinacion.fecha': -1 }
-        : { fechaHora: -1 };
+        : query.orden === 'llegada'
+          ? { llegadaAt: -1, createdAt: -1 }
+          : { fechaHora: -1 };
 
   return { filter, sort };
 }

@@ -61,6 +61,8 @@ interface VistaGuardada {
   altaCoordinacion: 'pendiente' | 'hecho' | '';
   cambioEquipoPendiente: boolean;
   verificacion: string;
+  // Ausente en vistas guardadas antes de existir este selector.
+  orden?: 'servicio' | 'llegada';
   page: number;
   showFiltros: boolean;
   expanded: string[];
@@ -115,6 +117,22 @@ function BajoResponsabilidadBadge({ c }: { c: ConformidadDoc }) {
   );
 }
 
+// Fecha del listado en dos renglones: cuándo la hizo el técnico (fecha y hora de la hoja, en su celular) y cuándo llegó al panel
+// (la última llegada al servidor: el PRE, o el POST si ya está completa). Sirve para ver de un vistazo si llegó en el momento o después.
+function FechaYLlegada({ c }: { c: ConformidadDoc }) {
+  const llego = c.llegadaAt ?? c.completoRecibidoAt ?? c.createdAt;
+  return (
+    <div className="leading-snug">
+      <div>
+        <span className="text-[10.5px] font-extrabold uppercase tracking-wide">Hizo</span> {formatFechaHora(c.fecha, c.hora)}
+      </div>
+      <div className="text-[12px] font-semibold">
+        <span className="text-[10.5px] font-extrabold uppercase tracking-wide">Llegó</span> {formatIsoDateTime(llego)}
+      </div>
+    </div>
+  );
+}
+
 // Etiqueta chica en el listado: la hoja no se pudo enviar en el momento (sin señal, app cerrada) y llegó después. Aparece con la
 // fecha real del servicio, que puede ser de un día ya revisado.
 function LlegoTardeBadge({ c }: { c: ConformidadDoc }) {
@@ -141,6 +159,7 @@ export default function ConformidadesPage() {
   const [responsables, setResponsables] = useState<string[]>([]);
   const [altaMesaAyuda, setAltaMesaAyuda] = useState<'pendiente' | 'hecho' | ''>('');
   const [altaCoordinacion, setAltaCoordinacion] = useState<'pendiente' | 'hecho' | ''>('');
+  const [orden, setOrden] = useState<'servicio' | 'llegada'>('servicio');
   const [cambioEquipoPendiente, setCambioEquipoPendiente] = useState(false);
   const [verificacion, setVerificacion] = useState<FiltroVerificacion | ''>('');
   // Tandas a traer de una en la primera carga (al volver de una hoja, las que ya se habían cargado; si no, 1).
@@ -178,6 +197,7 @@ export default function ConformidadesPage() {
       altaCoordinacion,
       cambioEquipoPendiente,
       verificacion,
+      orden,
       page: Math.max(1, Math.ceil((data?.data.length ?? 0) / PAGE_SIZE)),
       showFiltros,
       expanded: [...expandedIds],
@@ -205,6 +225,7 @@ export default function ConformidadesPage() {
       setAltaCoordinacion(v.altaCoordinacion);
       setCambioEquipoPendiente(v.cambioEquipoPendiente);
       setVerificacion(v.verificacion as FiltroVerificacion | '');
+      setOrden(v.orden ?? 'servicio');
       tandasIniciales.current = Math.min(Math.max(1, v.page), MAX_TANDAS_INICIALES);
       setShowFiltros(v.showFiltros);
       setExpandedIds(new Set(v.expanded));
@@ -251,8 +272,9 @@ export default function ConformidadesPage() {
       altaCoordinacion: altaCoordinacion || undefined,
       cambioEquipoPendiente: cambioEquipoPendiente || undefined,
       verificacionEquipo: verificacion || undefined,
+      orden: orden === 'llegada' ? ('llegada' as const) : undefined,
     }),
-    [debouncedSearch, status, tipoServicio, tecnicoIdsParam, responsablesParam, altaMesaAyuda, altaCoordinacion, cambioEquipoPendiente, verificacion],
+    [debouncedSearch, status, tipoServicio, tecnicoIdsParam, responsablesParam, altaMesaAyuda, altaCoordinacion, cambioEquipoPendiente, verificacion, orden],
   );
 
   const { data, loading, error, setData } = useApiData(
@@ -581,6 +603,14 @@ export default function ConformidadesPage() {
           </div>
 
           <div>
+            <div className="mb-1 text-[10.5px] font-extrabold uppercase tracking-wide text-muted">Ordenar por</div>
+            <Select value={orden} onChange={(e) => setOrden(e.target.value as 'servicio' | 'llegada')}>
+              <option value="servicio">Fecha del servicio</option>
+              <option value="llegada">Llegada al panel</option>
+            </Select>
+          </div>
+
+          <div>
             <div className="mb-1 text-[10.5px] font-extrabold uppercase tracking-wide text-muted">Estado</div>
             <Select
               value={status}
@@ -718,7 +748,7 @@ export default function ConformidadesPage() {
                   </div>
                   <div className="truncate text-muted">Servicio: <span className="text-text">{servicioLabel(c)}</span></div>
                   <div className="truncate text-muted">Téc.: <span className="text-text">{tecnicoNombre(c.tecnicoId)}</span></div>
-                  <div className="truncate text-muted">{formatFechaHora(c.fecha, c.hora)}</div>
+                  <div className="text-muted"><FechaYLlegada c={c} /></div>
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <button
@@ -853,7 +883,7 @@ export default function ConformidadesPage() {
                       <TicketOdooLink ticket={c.ticketOdoo} />
                     </div>
                     <div className="p-3.5 text-[13px] font-semibold">{servicioLabel(c)}</div>
-                    <div className="p-3.5 text-[13px] font-semibold text-muted">{formatFechaHora(c.fecha, c.hora)}</div>
+                    <div className="p-3.5 text-[13px] font-semibold text-muted"><FechaYLlegada c={c} /></div>
                     <div className="p-3.5">
                       <Badge tone={ESTADO_TONE[c.status]}>{ESTADO_LABEL[c.status]}</Badge>
                       <BajoResponsabilidadBadge c={c} />

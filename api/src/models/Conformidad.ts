@@ -259,6 +259,9 @@ const ConformidadSchema = new Schema(
     preFinalizadoAt: { type: Date, default: null },
     completadoAt: { type: Date, default: null },
     completoRecibidoAt: { type: Date, default: null },
+    // Última llegada de la hoja al servidor: cuando llega el PRE (creación) y de nuevo cuando llega el POST (hoja completa). Es lo que
+    // ordena el listado del panel con "ordenar por llegada". Hojas anteriores: scripts/backfillLlegadaAt.ts.
+    llegadaAt: { type: Date, default: null },
     // Desinstalación de una unidad destruida, chocada o incendiada: se salteó el checklist. { motivo, detalle } (ver @wara/shared).
     unidadNoRevisable: { type: Schema.Types.Mixed, default: null },
     // El técnico fue a intervenir el equipo y no lo encontró (extravío): se saltean PRE y POST y la hoja es un acta. { detalle } (ver @wara/shared).
@@ -351,6 +354,7 @@ const ConformidadSchema = new Schema(
 );
 
 ConformidadSchema.index({ status: 1, fechaHora: -1 });
+ConformidadSchema.index({ llegadaAt: -1 });
 ConformidadSchema.index({ 'equipo.imei': 1 }, { sparse: true });
 // Búsqueda de hojas de cambio_equipo pendientes de emparejar por patente (ver
 // GET /conformidades/cambio-equipo/retiros-pendientes) — sirve para buscar
