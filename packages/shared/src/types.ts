@@ -59,7 +59,7 @@ export const MOTIVO_INTERVENCION_OPTIONS: MotivoIntervencion[] = [
   // 'revisar_ramales' (cableado / alimentación) ya no se ofrece: se superponía con sensor / módulo; un cable arreglado se
   // cuenta en el diagnóstico y en "¿Qué se hizo?". Sigue en el tipo para leer las hojas que ya lo tienen.
   'cambio_sensor_modulo',
-  'instalacion_soporte_pantalla',
+  // 'instalacion_soporte_pantalla' ya no se ofrece. Sigue en el tipo (y con sus fotos) para leer las hojas que ya la tienen.
   'otro',
 ];
 
