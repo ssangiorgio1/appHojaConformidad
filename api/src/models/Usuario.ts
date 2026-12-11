@@ -21,6 +21,8 @@ const usuarioSchema = new Schema(
       type: { codigo: { type: String, required: true }, expiraAt: { type: Date, required: true } },
       default: undefined,
     },
+    // Técnico habilitado para auditar servicios de otros técnicos (sección Auditorías de la PWA). Es un permiso extra: sigue siendo 'tecnico'.
+    esAuditor: { type: Boolean, default: false },
     activo: { type: Boolean, default: true },
     // Id de res.users en Odoo que representa a este técnico en Field
     // Service (calendarTask.service.ts). Es administrativo — lo setea
