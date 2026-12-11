@@ -131,7 +131,8 @@ export const plantillaAuditoria = (_req: Request, res: Response) => {
 export const listAuditables = asyncHandler(async (req: Request, res: Response) => {
   const q = req.query as unknown as AuditablesQuery;
   const yo = req.user!.usuarioId;
-  const filtro: Record<string, unknown> = { status: 'completo', tecnicoId: { $ne: yo }, tecnicoIdPost: { $ne: yo } };
+  // Las desinstalaciones no se buscan para auditar (el equipo ya no está en la unidad); coordinación igual puede asignarlas.
+  const filtro: Record<string, unknown> = { status: 'completo', tipoServicio: { $ne: 'desinstalacion' }, tecnicoId: { $ne: yo }, tecnicoIdPost: { $ne: yo } };
   if (q.q) {
     const rx = new RegExp(q.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     filtro.$or = [{ matricula: rx }, { cliente: rx }, { codigoActa: rx }];
