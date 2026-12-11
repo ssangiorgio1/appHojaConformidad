@@ -18,7 +18,6 @@ const ESTADO_LABEL: Record<AuditoriaEstado, string> = { pendiente: 'Pendiente', 
 const ESTADO_TONE: Record<AuditoriaEstado, BadgeTone> = { pendiente: 'warn', en_curso: 'primary', hecha: 'ok', cancelada: 'neutral' };
 
 const PASO_TITULO: Record<string, string> = {
-  unidad: 'La unidad',
   pre_checklist: 'Controles del PRE',
   pre_fotos: 'Fotos del PRE',
   equipo: 'Equipo instalado',

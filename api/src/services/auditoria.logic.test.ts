@@ -17,8 +17,6 @@ describe('coincideSerie', () => {
 describe('armarPasos', () => {
   it('congela lo declarado y deja todo pendiente', () => {
     const pasos = armarPasos({
-      matricula: 'AB123CD',
-      cliente: 'Acme',
       equipo: { modelo: '2601438', sensorTemperatura: 'SI', sensorTemperaturaCantidad: '2', modCMotor: 'SI', canbus: 'NO' },
       ubicacionEquipo: 'Debajo del tablero',
       pre: { checklist: { item1: 'SI', item2: 'NO', item3: null }, fotos: [{ id: 'a' }, { id: 'b', motivo: 'no se pudo' }] },
@@ -28,7 +26,6 @@ describe('armarPasos', () => {
     expect(pasos.map((p) => p.clave)).toEqual(PASOS_PLANTILLA.map((p) => p.clave));
     expect(pasos.every((p) => p.estado === 'pendiente' && p.discrepancias.length === 0)).toBe(true);
     const de = (k: string) => pasos.find((p) => p.clave === k)!.declarado;
-    expect(de('unidad')).toBe('AB123CD · Acme');
     expect(de('pre_checklist')).toBe('1 en Sí, 1 en No');
     expect(de('pre_fotos')).toBe('1 fotos'); // la foto con motivo no cuenta
     expect(de('post_checklist')).toBe('1 en Sí, 0 en No');
@@ -71,6 +68,9 @@ describe('puntaje y resultado', () => {
     expect(puntajeSugerido(ok.map((p) => ({ ...p, estado: 'na' as const })))).toBe(5);
   });
   it('lista los pasos sin resolver', () => {
-    expect(pasosSinResolver([{ clave: 'a', estado: 'pendiente' }, { clave: 'b', estado: 'ok' }])).toEqual(['a']);
+    expect(pasosSinResolver([{ clave: 'equipo', estado: 'pendiente' }, { clave: 'pre_fotos', estado: 'ok' }])).toEqual(['equipo']);
+  });
+  it('un paso de una plantilla anterior no bloquea el cierre', () => {
+    expect(pasosSinResolver([{ clave: 'unidad', estado: 'pendiente' }])).toEqual([]);
   });
 });

@@ -1,11 +1,10 @@
 import { EQUIP_GROUPS } from '@wara/shared';
 
-// Pasos de una auditoría presencial. Siguen el mismo recorrido que el técnico en la hoja (unidad, PRE, equipo, POST) más lo que solo
+// Pasos de una auditoría presencial. Siguen el mismo recorrido que el técnico en la hoja (PRE, equipo, POST) más lo que solo
 // se ve parado frente a la unidad. `peso` = cuántos puntos resta al puntaje sugerido si el paso queda con observación.
-// `pideDato`: el auditor escribe lo que ve (N° de equipo). `lista`: el paso se arma con los controles / datos / fotos de la hoja y el
+// `pideDato`: el auditor escribe lo que ve (N° de equipo). `lista`: el paso se arma con los controles / fotos / equipo de la hoja y el
 // auditor marca en cuáles NO coincide con la unidad (queda en `discrepancias`).
 export const PASOS_PLANTILLA = [
-  { clave: 'unidad', titulo: 'La unidad', pregunta: 'Es la unidad de la hoja: la matrícula y los datos coinciden con lo que ves.', pideDato: false, lista: 'datos', peso: 1 },
   { clave: 'pre_checklist', titulo: 'Controles del PRE', pregunta: 'Marcá los controles que el técnico tildó distinto de como está la unidad.', pideDato: false, lista: 'checklist', peso: 1 },
   { clave: 'pre_fotos', titulo: 'Fotos del PRE', pregunta: 'Las fotos son de esta unidad y muestran lo que dicen. Marcá las que no corresponden.', pideDato: false, lista: 'fotos', peso: 0.5 },
   { clave: 'equipo', titulo: 'Equipo instalado', pregunta: 'El N° del equipo que ves en la unidad es el de la hoja. Marcá los datos y elementos que no coinciden.', pideDato: true, lista: 'equipo', peso: 2 },
@@ -83,7 +82,6 @@ export function armarPasos(conf: Rec): PasoAuditoria[] {
   const elementos = elementosDeclarados(equipo);
 
   const declarados: Record<PasoClave, string> = {
-    unidad: [String(conf.matricula ?? '').trim(), String(conf.cliente ?? '').trim()].filter(Boolean).join(' · ') || 'Sin datos de la unidad',
     pre_checklist: textoControles(conf.pre),
     pre_fotos: `${nFotos(conf.pre)} fotos`,
     equipo: [instalado ? `N° ${instalado}` : 'No se cargó N° de equipo', elementos.length ? `Elementos: ${elementos.join(', ')}` : ''].filter(Boolean).join(' · '),
@@ -117,5 +115,6 @@ export function resultadoDe(pasos: ReadonlyArray<Pick<PasoAuditoria, 'estado'>>)
 }
 
 export function pasosSinResolver(pasos: ReadonlyArray<Pick<PasoAuditoria, 'clave' | 'estado'>>): string[] {
-  return pasos.filter((p) => p.estado === 'pendiente').map((p) => p.clave);
+  // Los pasos de una versión anterior de la plantilla (ya no existen) no bloquean el cierre.
+  return pasos.filter((p) => p.estado === 'pendiente' && (PASO_CLAVES as string[]).includes(p.clave)).map((p) => p.clave);
 }
