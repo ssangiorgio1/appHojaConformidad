@@ -18,12 +18,13 @@ const ESTADO_LABEL: Record<AuditoriaEstado, string> = { pendiente: 'Pendiente', 
 const ESTADO_TONE: Record<AuditoriaEstado, BadgeTone> = { pendiente: 'warn', en_curso: 'primary', hecha: 'ok', cancelada: 'neutral' };
 
 const PASO_TITULO: Record<string, string> = {
-  equipo: 'Equipo',
-  ubicacion: 'Ubicación y sujeción',
-  cableado: 'Cableado',
-  alimentacion: 'Alimentación',
-  sensores_modulos: 'Sensores y módulos',
-  fotos: 'Fotos de la hoja',
+  unidad: 'La unidad',
+  pre_checklist: 'Controles del PRE',
+  pre_fotos: 'Fotos del PRE',
+  equipo: 'Equipo instalado',
+  post_checklist: 'Controles del POST',
+  post_fotos: 'Fotos del POST',
+  instalacion: 'Instalación a la vista',
   funcionamiento: 'Funcionamiento',
 };
 const PASO_ESTADO: Record<PasoAuditoriaDoc['estado'], { label: string; tone: BadgeTone }> = {
@@ -62,6 +63,11 @@ function Detalle({ a, onCancelar }: { a: AuditoriaDoc; onCancelar: () => void })
                 {p.coincide === true && ' · coincide'}
                 {p.coincide === false && ' · NO coincide'}
               </div>
+            )}
+            {p.discrepancias && p.discrepancias.length > 0 && (
+              <ul className="mt-1.5 list-disc pl-5 text-[12.5px] font-semibold text-danger-700">
+                {p.discrepancias.map((d) => <li key={d}>No coincide: {d}</li>)}
+              </ul>
             )}
             {p.comentario && <div className="mt-1 text-[12.5px] font-semibold">{p.comentario}</div>}
             {p.fotos.length > 0 && (

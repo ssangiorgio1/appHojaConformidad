@@ -673,6 +673,7 @@ export interface PasoAuditoriaDoc {
   encontrado: string;
   coincide: boolean | null;
   comentario: string;
+  discrepancias?: string[];
   fotos: Array<{ url: string; key: string }>;
 }
 
