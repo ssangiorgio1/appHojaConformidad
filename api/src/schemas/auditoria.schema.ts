@@ -31,6 +31,7 @@ export const guardarAuditoriaSchema = z.object({
         encontrado: z.string().trim().max(200).optional(),
         comentario: z.string().trim().max(1000).optional(),
         discrepancias: z.array(z.string().trim().min(1).max(300)).max(80).optional(),
+        motivos: z.array(z.object({ item: z.string().trim().min(1).max(300), motivo: z.string().trim().max(500) })).max(80).optional(),
         fotos: z.array(fotoSchema).max(6).optional(),
       }),
     )

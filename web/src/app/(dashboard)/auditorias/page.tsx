@@ -65,7 +65,10 @@ function Detalle({ a, onCancelar }: { a: AuditoriaDoc; onCancelar: () => void })
             )}
             {p.discrepancias && p.discrepancias.length > 0 && (
               <ul className="mt-1.5 list-disc pl-5 text-[12.5px] font-semibold text-danger-700">
-                {p.discrepancias.map((d) => <li key={d}>No coincide: {d}</li>)}
+                {p.discrepancias.map((d) => {
+                  const motivo = p.motivos?.find((m) => m.item === d)?.motivo;
+                  return <li key={d}>No coincide: {d}{motivo ? <span className="block font-medium text-text">Motivo: {motivo}</span> : null}</li>;
+                })}
               </ul>
             )}
             {p.comentario && <div className="mt-1 text-[12.5px] font-semibold">{p.comentario}</div>}

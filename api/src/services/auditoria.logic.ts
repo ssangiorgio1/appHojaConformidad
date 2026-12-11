@@ -27,6 +27,7 @@ export interface PasoAuditoria {
   comentario: string;
   // Controles, datos o fotos de la hoja en los que el auditor marcó que NO coincide con la unidad (por su etiqueta).
   discrepancias: string[];
+  motivos: Array<{ item: string; motivo: string }>;
   fotos: Array<{ url: string; key: string }>;
 }
 
@@ -99,6 +100,7 @@ export function armarPasos(conf: Rec): PasoAuditoria[] {
     coincide: null,
     comentario: '',
     discrepancias: [],
+    motivos: [],
     fotos: [],
   }));
 }

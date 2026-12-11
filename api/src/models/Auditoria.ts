@@ -15,6 +15,8 @@ const PasoSchema = new Schema(
     comentario: { type: String, default: '' },
     // Controles, datos o fotos de la hoja que el auditor marcó como NO coincidentes con la unidad.
     discrepancias: { type: [String], default: [] },
+    // Por qué no coincide cada una (lo que escribió el auditor), por el nombre del ítem marcado.
+    motivos: { type: [new Schema({ item: { type: String, required: true }, motivo: { type: String, default: '' } }, { _id: false })], default: [] },
     fotos: { type: [FotoAuditoriaSchema], default: [] },
   },
   { _id: false },

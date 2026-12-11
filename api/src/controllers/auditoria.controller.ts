@@ -221,6 +221,11 @@ export const guardarAuditoria = asyncHandler(async (req: Request, res: Response)
     }
     if (entrada.comentario !== undefined) paso.comentario = entrada.comentario;
     if (entrada.discrepancias !== undefined) paso.discrepancias.splice(0, paso.discrepancias.length, ...new Set(entrada.discrepancias));
+    if (entrada.motivos !== undefined) paso.motivos.splice(0, paso.motivos.length, ...entrada.motivos);
+    // Solo se conserva el motivo de lo que sigue marcado.
+    if (paso.motivos.some((m) => !paso.discrepancias.includes(m.item))) {
+      paso.motivos.splice(0, paso.motivos.length, ...paso.motivos.filter((m) => paso.discrepancias.includes(m.item)));
+    }
     // Marcar algo que no coincide es una observación, aunque se haya tocado "Conforme".
     if (paso.discrepancias.length > 0 && paso.estado === 'ok') paso.estado = 'observacion';
     if (entrada.fotos !== undefined) paso.fotos.splice(0, paso.fotos.length, ...entrada.fotos);
