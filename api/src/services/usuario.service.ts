@@ -14,9 +14,11 @@ export function isProtectedSuperadmin(email: string): boolean {
 // The Odoo link's encrypted password must never reach the client — only
 // whether it's linked and to whom.
 export function serializeUsuario(usuario: InstanceType<typeof UsuarioModel>) {
-  const { odoo, ...rest } = usuario.toObject();
+  // El chatId y el código de vínculo de Telegram no salen del servidor: el cliente solo necesita saber si está vinculado.
+  const { odoo, telegramChatId, telegramCodigo: _codigo, ...rest } = usuario.toObject();
   return {
     ...rest,
+    telegram: { vinculado: Boolean(telegramChatId) && !usuario.telegramBloqueado, bloqueado: Boolean(telegramChatId) && Boolean(usuario.telegramBloqueado) },
     protegido: isProtectedSuperadmin(usuario.email),
     odoo: odoo ? { linked: true, displayName: odoo.displayName, login: odoo.login } : { linked: false },
   };

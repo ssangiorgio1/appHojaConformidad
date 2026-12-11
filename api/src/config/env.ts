@@ -82,6 +82,13 @@ const envSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_BOT_USERNAME: z.string().optional(),
   TELEGRAM_WEBHOOK_SECRET: z.string().optional(),
+  // Bot aparte, solo para técnicos: les avisa de trabajos nuevos o cambios en su agenda (services/agendaAvisos.service.ts).
+  // Opcionales: sin token no se manda nada.
+  TELEGRAM_TECNICOS_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_TECNICOS_BOT_USERNAME: z.string().optional(),
+  TELEGRAM_TECNICOS_WEBHOOK_SECRET: z.string().optional(),
+  // Dirección pública de la PWA: va como link dentro de los avisos.
+  PWA_PUBLIC_URL: z.string().default('https://pwawaraconformidad.vercel.app'),
 });
 
 const parsed = envSchema.safeParse(process.env);

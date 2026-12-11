@@ -5,6 +5,7 @@ import { HttpError } from '../middleware/error.middleware.js';
 import type { CreateUsuarioInput, UpdateMeInput, UpdateUsuarioInput } from '../schemas/auth.schema.js';
 import { audit } from '../services/audit.service.js';
 import { ensureFirebaseUser, isProtectedSuperadmin, resetFirebasePassword, serializeUsuario } from '../services/usuario.service.js';
+import { generarCodigoVinculo, linkDeVinculo } from '../services/agendaAvisos.service.js';
 
 export const getMe = asyncHandler(async (req: Request, res: Response) => {
   const usuario = await UsuarioModel.findById(req.user!.usuarioId);
@@ -22,6 +23,14 @@ export const updateMe = asyncHandler(async (req: Request, res: Response) => {
   const usuario = await UsuarioModel.findByIdAndUpdate(req.user!.usuarioId, { $set: body }, { new: true });
   if (!usuario) throw new HttpError(404, 'Usuario not found');
   res.json(serializeUsuario(usuario));
+});
+
+// Link para vincular el Telegram del propio usuario con el bot de avisos de agenda (t.me/<bot>?start=<código de un solo uso>).
+export const pedirLinkTelegram = asyncHandler(async (req: Request, res: Response) => {
+  const codigo = await generarCodigoVinculo(req.user!.usuarioId);
+  const url = linkDeVinculo(codigo);
+  if (!url) throw new HttpError(503, 'Los avisos por Telegram todavía no están configurados.');
+  res.json({ url, venceEnMinutos: 15 });
 });
 
 export const listUsuarios = asyncHandler(async (_req: Request, res: Response) => {

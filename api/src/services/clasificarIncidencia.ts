@@ -13,14 +13,14 @@ export function clasificarLlegada(horaFinAgendada: Date | null | undefined, lleg
 }
 
 // ¿La constancia de visita fallida sale AL REPORTAR (en el momento en que el técnico confirma "No está en el lugar")?
-// Sí cuando es "no está" dentro del rango horario y hay ticket donde adjuntarla. Si el técnico llegó fuera del rango no
-// se manda nada todavía: va el PDF de reprogramación sin cargo, que necesita la fecha nueva y sale al resolver. Los otros
-// reportes tampoco: "Reprogramar" espera a coordinación y "Lo pidió el cliente" tiene su propio PDF al reportar.
+// Sí cuando es "no está" o "Reprogramar" (el técnico propone una fecha o deja que coordinación la defina) dentro del rango
+// horario y hay ticket donde adjuntarla. Si el técnico llegó fuera del rango no se manda nada todavía: va el PDF de
+// reprogramación sin cargo, que necesita la fecha nueva y sale al resolver. "Lo pidió el cliente" tiene su propio PDF al reportar.
 export function enviaConstanciaAlReportar(i: { tipo: string; fueraDeRango: boolean; ticketOdooId?: number | null }): boolean {
-  return i.tipo === 'no_encontrada' && !i.fueraDeRango && !!i.ticketOdooId;
+  return (i.tipo === 'no_encontrada' || i.tipo === 'pre_cancelado') && !i.fueraDeRango && !!i.ticketOdooId;
 }
 
 // Al resolver: si la constancia ya salió al reportar, no se manda otra; con fecha nueva alcanza una nota en el ticket.
 export function constanciaYaEnviada(i: { tipo: string; pdfReprogramacionAt?: Date | null }): boolean {
-  return i.tipo === 'no_encontrada' && !!i.pdfReprogramacionAt;
+  return (i.tipo === 'no_encontrada' || i.tipo === 'pre_cancelado') && !!i.pdfReprogramacionAt;
 }

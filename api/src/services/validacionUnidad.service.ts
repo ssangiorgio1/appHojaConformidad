@@ -31,8 +31,13 @@ function compacta(s: string | null | undefined): string {
 
 // La matrícula de la hoja a veces es compuesta: "700-022 (OBS928)" = interno + patente. Se prueba el texto entero y cada
 // parte por separado, para no marcar como "otra unidad" a la que es la misma.
+// También se saca la patente suelta cuando interno y patente vienen separados solo por un espacio ("800-037 AC 326 QU"):
+// formato Mercosur (AB 123 CD) o el viejo (ABC 123).
+const PATENTE_SUELTA = /(?<![A-Z0-9])(?:[A-Z]{2}\s?\d{3}\s?[A-Z]{2}|[A-Z]{3}\s?\d{3})(?![A-Z0-9])/gi;
+
 export function partesMatricula(matricula: string): string[] {
-  const partes = [matricula, ...matricula.split(/[()/,]/)].map((p) => p.trim()).filter((p) => compacta(p).length >= 4);
+  const sueltas = matricula.match(PATENTE_SUELTA) ?? [];
+  const partes = [matricula, ...matricula.split(/[()/,]/), ...sueltas].map((p) => p.trim()).filter((p) => compacta(p).length >= 4);
   return [...new Set(partes)];
 }
 

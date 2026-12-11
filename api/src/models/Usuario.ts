@@ -11,6 +11,16 @@ const usuarioSchema = new Schema(
       default: 'tecnico',
     },
     legajo: { type: String, default: '' },
+    // Avisos de agenda por Telegram (bot de técnicos). chatId vacío = todavía no activó el bot. `telegramBloqueado`: el técnico
+    // frenó o bloqueó el bot (Telegram responde 403), no se le insiste hasta que se vuelva a vincular.
+    telegramChatId: { type: String, default: '' },
+    telegramBloqueado: { type: Boolean, default: false },
+    telegramVinculadoAt: { type: Date, default: null },
+    // Código de un solo uso del link t.me/<bot>?start=<codigo> que arma la PWA para vincular el chat.
+    telegramCodigo: {
+      type: { codigo: { type: String, required: true }, expiraAt: { type: Date, required: true } },
+      default: undefined,
+    },
     activo: { type: Boolean, default: true },
     // Id de res.users en Odoo que representa a este técnico en Field
     // Service (calendarTask.service.ts). Es administrativo — lo setea

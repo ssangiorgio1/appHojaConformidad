@@ -9,6 +9,8 @@
     "start": "tsx src/server.ts",
     "mongo:copiar-atlas": "tsx scripts/copiarAtlasALocal.ts",
     "seed:pruebas": "tsx --env-file=.env.pruebas scripts/seedPruebas.ts",
+    "telegram:vincular": "tsx --env-file=.env.pruebas scripts/vincularTelegramLocal.ts",
+    "avisos:probar": "tsx --env-file=.env.pruebas scripts/probarAvisosAgenda.ts",
     "mongo:pruebas": "docker compose -f docker-compose.pruebas.yml up -d",
     "mongo:pruebas:borrar": "docker compose -f docker-compose.pruebas.yml down -v",
     "lint": "eslint src",

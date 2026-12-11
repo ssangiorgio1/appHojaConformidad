@@ -255,18 +255,22 @@ export const createSubtareaIncidencia = asyncHandler(async (req: Request, res: R
         tecnicoNombre: usuario?.nombre || usuario?.email || '',
         horaAgendada,
         horaFinAgendada,
-        tipo: 'no_encontrada',
+        tipo: body.tipo === 'pre_cancelado' ? 'pre_cancelado' : 'no_encontrada',
         llegadaAt,
         reportadaAt: createdAt ?? new Date(),
         motivo: body.motivo,
         nuevaInicio: propuesta?.inicio ?? null,
+        alReportar: true,
       });
       await pushReprogramacionToTicket({
         ticketId: body.ticketOdooId!,
         pdfBuffer,
         fileName: `visita_fallida_${nombre.replace(/[^\w.-]+/g, '_')}.pdf`,
         notaInterna: true,
-        resumenHtml: `<p><b>Visita fallida</b> — ${esc(body.subtareaNombre)} (${esc(body.clienteNombre)}). El técnico se presentó en el lugar y la unidad no se encontraba.</p>`,
+        resumenHtml:
+          body.tipo === 'pre_cancelado'
+            ? `<p><b>Visita fallida</b> — ${esc(body.subtareaNombre)} (${esc(body.clienteNombre)}). La visita no pudo realizarse y se reprograma. ${propuesta ? `Fecha estimada: <b>${esc(formatoFechaHora(propuesta.inicio))}</b>, a confirmar con el cliente y con coordinación.` : 'La nueva fecha se va a coordinar con el cliente.'}</p>`
+            : `<p><b>Visita fallida</b> — ${esc(body.subtareaNombre)} (${esc(body.clienteNombre)}). El técnico se presentó en el lugar y la unidad no se encontraba.</p>`,
       });
       incidencia.pdfReprogramacionAt = new Date();
       incidencia.pdfReprogramacionError = '';

@@ -39,6 +39,15 @@ describe('evaluarEquipoUnidad', () => {
     const r = evaluarEquipoUnidad({ ...base, matricula: '700-022 (OBS928)', modo: 'mismo_equipo', delEquipo: [ajena], deLaUnidad: [] });
     expect(r.estado).toBe('no_coincide');
   });
+  it('matrícula "interno patente" separada solo por espacio: el equipo de esa misma unidad coincide', () => {
+    const u = { nombre: 'M800-037', matricula: 'AC 326 QU', clienteNombre: 'Empresa Maipú', equipoId: 1 };
+    const r = evaluarEquipoUnidad({ ...base, matricula: '800-037 AC 326 QU', modo: 'mismo_equipo', delEquipo: [u], deLaUnidad: [u] });
+    expect(r.estado).toBe('coincide');
+  });
+  it('matrícula "interno patente": si el equipo está en otra unidad sigue avisando', () => {
+    const r = evaluarEquipoUnidad({ ...base, matricula: '800-037 AC 326 QU', modo: 'mismo_equipo', delEquipo: [ajena], deLaUnidad: [] });
+    expect(r.estado).toBe('no_coincide');
+  });
   it('sin patente no valida', () => {
     expect(evaluarEquipoUnidad({ ...base, matricula: '', modo: 'mismo_equipo', delEquipo: [ajena], deLaUnidad: [] }).estado).toBe('sin_unidad');
   });

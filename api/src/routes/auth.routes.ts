@@ -10,6 +10,7 @@ import {
   resetUsuarioPassword,
   updateMe,
   updateUsuario,
+  pedirLinkTelegram,
 } from '../controllers/auth.controller.js';
 
 export const authRouter = Router();
@@ -17,6 +18,9 @@ export const authRouter = Router();
 authRouter.get('/me', requireAuth, getMe);
 
 authRouter.patch('/me', requireAuth, validate(updateMeSchema), updateMe);
+
+// Avisos de agenda por Telegram: cualquier usuario logueado vincula SU propio chat. Son obligatorios: no hay forma de desvincular.
+authRouter.post('/me/telegram-link', requireAuth, pedirLinkTelegram);
 
 // Solo lectura — mesa_ayuda/coordinación la necesitan para resolver nombres
 // (técnico asignado, quién dio de alta un equipo) en el panel; crear/editar

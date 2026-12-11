@@ -37,13 +37,19 @@ describe('enviaConstanciaAlReportar', () => {
     expect(enviaConstanciaAlReportar({ tipo: 'no_encontrada', fueraDeRango: false, ticketOdooId: null })).toBe(false);
     expect(enviaConstanciaAlReportar({ tipo: 'no_encontrada', fueraDeRango: false })).toBe(false);
   });
-  it('los otros reportes no la mandan al reportar', () => {
-    expect(enviaConstanciaAlReportar({ tipo: 'pre_cancelado', fueraDeRango: false, ticketOdooId: 1 })).toBe(false);
+  it('"Reprogramar" dentro del rango y con ticket también sale al reportar', () => {
+    expect(enviaConstanciaAlReportar({ tipo: 'pre_cancelado', fueraDeRango: false, ticketOdooId: 1 })).toBe(true);
+    expect(enviaConstanciaAlReportar({ tipo: 'pre_cancelado', fueraDeRango: true, ticketOdooId: 1 })).toBe(false);
+  });
+  it('"Lo pidió el cliente" no: tiene su propio PDF al reportar', () => {
     expect(enviaConstanciaAlReportar({ tipo: 'reprogramado_cliente', fueraDeRango: false, ticketOdooId: 1 })).toBe(false);
   });
 });
 
 describe('constanciaYaEnviada', () => {
+  it('también para "Reprogramar"', () => {
+    expect(constanciaYaEnviada({ tipo: 'pre_cancelado', pdfReprogramacionAt: new Date() })).toBe(true);
+  });
   it('si ya se adjuntó al reportar, al resolver no se repite', () => {
     expect(constanciaYaEnviada({ tipo: 'no_encontrada', pdfReprogramacionAt: new Date() })).toBe(true);
   });
@@ -51,7 +57,7 @@ describe('constanciaYaEnviada', () => {
     expect(constanciaYaEnviada({ tipo: 'no_encontrada', pdfReprogramacionAt: null })).toBe(false);
     expect(constanciaYaEnviada({ tipo: 'no_encontrada' })).toBe(false);
   });
-  it('solo aplica a "no está"', () => {
-    expect(constanciaYaEnviada({ tipo: 'pre_cancelado', pdfReprogramacionAt: new Date() })).toBe(false);
+  it('no aplica a "Lo pidió el cliente"', () => {
+    expect(constanciaYaEnviada({ tipo: 'reprogramado_cliente', pdfReprogramacionAt: new Date() })).toBe(false);
   });
 });

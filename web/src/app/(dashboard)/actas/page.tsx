@@ -74,7 +74,7 @@ function queSeHizo(a: RetiroEquipoDoc): string {
     return `El cliente desinstaló el equipo por su cuenta y se lo entregó al técnico${entrega.nombre ? ` (entrega: ${entrega.nombre})` : ''}.`;
   }
   const donde = [entrega.nombre && `con ${entrega.nombre}`, entrega.lugar && `en ${entrega.lugar}`].filter(Boolean).join(' ');
-  return `El cliente dejó el equipo para que WARA lo retire${donde ? `: queda ${donde}` : ''}.`;
+  return `El técnico entregó el equipo al cliente${donde ? `: queda ${donde}` : ''}. No se intervino la unidad.`;
 }
 
 function DetalleActa({
