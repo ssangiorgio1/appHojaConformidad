@@ -247,6 +247,8 @@ export const cerrarAuditoria = asyncHandler(async (req: Request, res: Response) 
 
   const sinResolver = pasosSinResolver(a.pasos as unknown as PasoAuditoria[]);
   if (sinResolver.length) throw new HttpError(400, `Faltan pasos por resolver: ${sinResolver.join(', ')}`);
+  const equipo = a.pasos.find((p) => p.clave === 'equipo');
+  if (equipo && equipo.estado !== 'na' && !equipo.encontrado.trim()) throw new HttpError(400, 'Falta el N° del equipo que ves en la unidad');
   if (body.puntaje <= 3 && !body.comentarioGeneral?.trim()) throw new HttpError(400, 'Con puntaje de 3 o menos hace falta un comentario general');
 
   a.puntajeSugerido = puntajeSugerido(a.pasos as unknown as PasoAuditoria[]);
