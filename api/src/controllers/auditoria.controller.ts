@@ -124,7 +124,7 @@ export const cancelarAuditoria = asyncHandler(async (req: Request, res: Response
 // --- Auditor --------------------------------------------------------------------------------------------------------
 
 export const plantillaAuditoria = (_req: Request, res: Response) => {
-  res.json({ pasos: PASOS_PLANTILLA.map(({ clave, titulo, pregunta, pideDato }) => ({ clave, titulo, pregunta, pideDato })) });
+  res.json({ pasos: PASOS_PLANTILLA.map(({ clave, titulo, pregunta, pideDato, lista }) => ({ clave, titulo, pregunta, pideDato, lista })) });
 };
 
 // Servicios completos de otros técnicos, para abrir una auditoría por iniciativa propia (buscar por patente, cliente o N° de acta).
@@ -185,9 +185,19 @@ export const crearPropia = asyncHandler(async (req: Request, res: Response) => {
   res.status(201).json(a.toObject());
 });
 
+// La auditoría junto con la hoja que se audita (controles, fotos y equipo tal como los cargó el técnico), para que el auditor la
+// compare con la unidad. El auditor no es dueño de la hoja, así que no puede pedirla por /conformidades: llega por acá. Sin firmas
+// ni datos de envío a Odoo.
 export const getAuditoria = asyncHandler(async (req: Request, res: Response) => {
   const a = await auditoriaVisible(req);
-  res.json(a.toObject());
+  const conf = await ConformidadModel.findById(a.conformidadId).lean();
+  const sin = (o: unknown, claves: string[]) => Object.fromEntries(Object.entries((o ?? {}) as Record<string, unknown>).filter(([k]) => !claves.includes(k)));
+  let hoja: Record<string, unknown> | null = null;
+  if (conf) {
+    const resto = sin(conf, ['odooSync', 'preOdooSync', 'pdfReporte', 'duplicado', 'altaEquipo']);
+    hoja = { ...resto, pre: sin(resto.pre, ['firma']), post: sin(resto.post, ['firma']) };
+  }
+  res.json({ ...a.toObject(), hoja });
 });
 
 // Guarda el avance del paso a paso. Se puede llamar las veces que haga falta mientras no esté cerrada.
@@ -206,6 +216,9 @@ export const guardarAuditoria = asyncHandler(async (req: Request, res: Response)
       if (entrada.clave === 'equipo') paso.coincide = coincideSerie(paso.declarado.replace(/^N°\s*/, ''), entrada.encontrado);
     }
     if (entrada.comentario !== undefined) paso.comentario = entrada.comentario;
+    if (entrada.discrepancias !== undefined) paso.discrepancias.splice(0, paso.discrepancias.length, ...new Set(entrada.discrepancias));
+    // Marcar algo que no coincide es una observación, aunque se haya tocado "Conforme".
+    if (paso.discrepancias.length > 0 && paso.estado === 'ok') paso.estado = 'observacion';
     if (entrada.fotos !== undefined) paso.fotos.splice(0, paso.fotos.length, ...entrada.fotos);
   }
   if (a.estado === 'pendiente') {

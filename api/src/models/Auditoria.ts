@@ -13,6 +13,8 @@ const PasoSchema = new Schema(
     // Solo el paso del equipo: el N° que escribió el auditor coincide con el cargado en la hoja.
     coincide: { type: Boolean, default: null },
     comentario: { type: String, default: '' },
+    // Controles, datos o fotos de la hoja que el auditor marcó como NO coincidentes con la unidad.
+    discrepancias: { type: [String], default: [] },
     fotos: { type: [FotoAuditoriaSchema], default: [] },
   },
   { _id: false },

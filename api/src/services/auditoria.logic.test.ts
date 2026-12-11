@@ -17,29 +17,36 @@ describe('coincideSerie', () => {
 describe('armarPasos', () => {
   it('congela lo declarado y deja todo pendiente', () => {
     const pasos = armarPasos({
+      matricula: 'AB123CD',
+      cliente: 'Acme',
       equipo: { modelo: '2601438', sensorTemperatura: 'SI', sensorTemperaturaCantidad: '2', modCMotor: 'SI', canbus: 'NO' },
       ubicacionEquipo: 'Debajo del tablero',
-      pre: { fotos: [1, 2] },
-      post: { fotos: [1] },
+      pre: { checklist: { item1: 'SI', item2: 'NO', item3: null }, fotos: [{ id: 'a' }, { id: 'b', motivo: 'no se pudo' }] },
+      post: { checklist: { item1: 'SI' }, fotos: [{ id: 'c' }] },
       verificacionEquipo: { estado: 'verificado' },
     });
     expect(pasos.map((p) => p.clave)).toEqual(PASOS_PLANTILLA.map((p) => p.clave));
-    expect(pasos.every((p) => p.estado === 'pendiente')).toBe(true);
-    expect(pasos.find((p) => p.clave === 'equipo')!.declarado).toBe('N° 2601438');
-    expect(pasos.find((p) => p.clave === 'ubicacion')!.declarado).toBe('Debajo del tablero');
-    expect(pasos.find((p) => p.clave === 'sensores_modulos')!.declarado).toContain('Temperatura ×2');
-    expect(pasos.find((p) => p.clave === 'sensores_modulos')!.declarado).toContain('Corte de motor');
-    expect(pasos.find((p) => p.clave === 'sensores_modulos')!.declarado).not.toContain('CANBUS');
-    expect(pasos.find((p) => p.clave === 'fotos')!.declarado).toBe('2 fotos del PRE, 1 del POST');
-    expect(pasos.find((p) => p.clave === 'funcionamiento')!.declarado).toBe('La hoja quedó verificada');
+    expect(pasos.every((p) => p.estado === 'pendiente' && p.discrepancias.length === 0)).toBe(true);
+    const de = (k: string) => pasos.find((p) => p.clave === k)!.declarado;
+    expect(de('unidad')).toBe('AB123CD · Acme');
+    expect(de('pre_checklist')).toBe('1 en Sí, 1 en No');
+    expect(de('pre_fotos')).toBe('1 fotos'); // la foto con motivo no cuenta
+    expect(de('post_checklist')).toBe('1 en Sí, 0 en No');
+    expect(de('equipo')).toContain('N° 2601438');
+    expect(de('equipo')).toContain('Temperatura ×2');
+    expect(de('equipo')).toContain('Corte de motor');
+    expect(de('equipo')).not.toContain('CANBUS');
+    expect(de('instalacion')).toBe('Debajo del tablero');
+    expect(de('funcionamiento')).toBe('La hoja quedó verificada');
   });
   it('en un cambio de equipo audita el equipo instalado', () => {
     const pasos = armarPasos({ equipo: { modelo: '111', modeloInstalado: '222' } });
-    expect(pasos[0]!.declarado).toBe('N° 222');
+    expect(pasos.find((p) => p.clave === 'equipo')!.declarado).toContain('N° 222');
   });
   it('hoja vacía no rompe', () => {
     const pasos = armarPasos({});
-    expect(pasos[0]!.declarado).toBe('No se cargó N° de equipo');
+    expect(pasos.find((p) => p.clave === 'equipo')!.declarado).toContain('No se cargó N° de equipo');
+    expect(pasos.find((p) => p.clave === 'pre_checklist')!.declarado).toBe('Sin controles cargados');
     expect(elementosDeclarados(undefined)).toEqual([]);
   });
 });
@@ -51,7 +58,7 @@ describe('puntaje y resultado', () => {
     expect(resultadoDe(ok)).toBe('aprobada');
   });
   it('cada observación resta su peso', () => {
-    const una = ok.map((p) => (p.clave === 'cableado' ? { ...p, estado: 'observacion' as const } : p));
+    const una = ok.map((p) => (p.clave === 'instalacion' ? { ...p, estado: 'observacion' as const } : p));
     expect(puntajeSugerido(una)).toBe(4);
     expect(resultadoDe(una)).toBe('con_observaciones');
     const dos = ok.map((p) => (p.clave === 'equipo' || p.clave === 'funcionamiento' ? { ...p, estado: 'observacion' as const } : p));

@@ -1,15 +1,18 @@
 import { EQUIP_GROUPS } from '@wara/shared';
 
-// Lista de chequeo fija de una auditoría presencial. Cada paso compara lo que declaró el técnico con lo que el auditor
-// ve en la unidad. `peso` = cuántos puntos resta al puntaje sugerido si el paso queda con observación.
+// Pasos de una auditoría presencial. Siguen el mismo recorrido que el técnico en la hoja (unidad, PRE, equipo, POST) más lo que solo
+// se ve parado frente a la unidad. `peso` = cuántos puntos resta al puntaje sugerido si el paso queda con observación.
+// `pideDato`: el auditor escribe lo que ve (N° de equipo). `lista`: el paso se arma con los controles / datos / fotos de la hoja y el
+// auditor marca en cuáles NO coincide con la unidad (queda en `discrepancias`).
 export const PASOS_PLANTILLA = [
-  { clave: 'equipo', titulo: 'Equipo', pregunta: 'El N° del equipo que ves en la unidad es el que se cargó en la hoja.', pideDato: true, peso: 2 },
-  { clave: 'ubicacion', titulo: 'Ubicación y sujeción', pregunta: 'El equipo está donde se indicó, bien sujeto y protegido.', pideDato: false, peso: 1 },
-  { clave: 'cableado', titulo: 'Cableado', pregunta: 'Cableado prolijo: sin empalmes sueltos, cables colgando ni pasos que se puedan dañar.', pideDato: false, peso: 1 },
-  { clave: 'alimentacion', titulo: 'Alimentación', pregunta: 'Alimentación y masa bien conectadas, con fusible.', pideDato: false, peso: 1 },
-  { clave: 'sensores_modulos', titulo: 'Sensores y módulos', pregunta: 'Cada sensor y módulo declarado está instalado y funciona.', pideDato: false, peso: 1 },
-  { clave: 'fotos', titulo: 'Fotos de la hoja', pregunta: 'Las fotos de la hoja son de esta unidad y muestran el trabajo.', pideDato: false, peso: 0.5 },
-  { clave: 'funcionamiento', titulo: 'Funcionamiento', pregunta: 'El equipo reporta bien en la plataforma (posición, ignición y sensores).', pideDato: false, peso: 1.5 },
+  { clave: 'unidad', titulo: 'La unidad', pregunta: 'Es la unidad de la hoja: la matrícula y los datos coinciden con lo que ves.', pideDato: false, lista: 'datos', peso: 1 },
+  { clave: 'pre_checklist', titulo: 'Controles del PRE', pregunta: 'Marcá los controles que el técnico tildó distinto de como está la unidad.', pideDato: false, lista: 'checklist', peso: 1 },
+  { clave: 'pre_fotos', titulo: 'Fotos del PRE', pregunta: 'Las fotos son de esta unidad y muestran lo que dicen. Marcá las que no corresponden.', pideDato: false, lista: 'fotos', peso: 0.5 },
+  { clave: 'equipo', titulo: 'Equipo instalado', pregunta: 'El N° del equipo que ves en la unidad es el de la hoja. Marcá los datos y elementos que no coinciden.', pideDato: true, lista: 'equipo', peso: 2 },
+  { clave: 'post_checklist', titulo: 'Controles del POST', pregunta: 'Marcá los controles finales que el técnico tildó distinto de como quedó la unidad.', pideDato: false, lista: 'checklist', peso: 1 },
+  { clave: 'post_fotos', titulo: 'Fotos del POST', pregunta: 'Las fotos muestran la instalación tal como está. Marcá las que no corresponden.', pideDato: false, lista: 'fotos', peso: 0.5 },
+  { clave: 'instalacion', titulo: 'Instalación a la vista', pregunta: 'Ubicación y sujeción del equipo, cableado prolijo y alimentación bien conectada.', pideDato: false, lista: null, peso: 1.5 },
+  { clave: 'funcionamiento', titulo: 'Funcionamiento', pregunta: 'El equipo reporta bien en la plataforma (posición, ignición y sensores).', pideDato: false, lista: null, peso: 1.5 },
 ] as const;
 
 export type PasoClave = (typeof PASOS_PLANTILLA)[number]['clave'];
@@ -23,6 +26,8 @@ export interface PasoAuditoria {
   encontrado: string;
   coincide: boolean | null;
   comentario: string;
+  // Controles, datos o fotos de la hoja en los que el auditor marcó que NO coincide con la unidad (por su etiqueta).
+  discrepancias: string[];
   fotos: Array<{ url: string; key: string }>;
 }
 
@@ -55,21 +60,36 @@ export function elementosDeclarados(equipo: Obj | null | undefined): string[] {
   return out;
 }
 
+type Rec = Record<string, unknown>;
+const contar = (fase: unknown) => {
+  const checklist = ((fase as Rec | undefined)?.checklist ?? {}) as Record<string, unknown>;
+  const valores = Object.values(checklist);
+  return { si: valores.filter((v) => v === 'SI').length, no: valores.filter((v) => v === 'NO').length };
+};
+const nFotos = (fase: unknown) => {
+  const fotos = (fase as Rec | undefined)?.fotos;
+  return Array.isArray(fotos) ? fotos.filter((f) => !(f as Rec).motivo).length : 0;
+};
+const textoControles = (fase: unknown) => {
+  const { si, no } = contar(fase);
+  return si + no === 0 ? 'Sin controles cargados' : `${si} en Sí, ${no} en No`;
+};
+
 // Congela en cada paso lo que declaró el técnico en la hoja.
-export function armarPasos(conf: Obj): PasoAuditoria[] {
-  const equipo = (conf.equipo ?? {}) as Obj;
+export function armarPasos(conf: Rec): PasoAuditoria[] {
+  const equipo = (conf.equipo ?? {}) as Rec;
   const instalado = String(equipo.modeloInstalado ?? '').trim() || String(equipo.modelo ?? '').trim();
-  const nFotos = (fase: unknown) => (Array.isArray((fase as Obj | undefined)?.fotos) ? ((fase as Obj).fotos as unknown[]).length : 0);
-  const verif = (conf.verificacionEquipo ?? null) as Obj | null;
+  const verif = (conf.verificacionEquipo ?? null) as Rec | null;
   const elementos = elementosDeclarados(equipo);
 
   const declarados: Record<PasoClave, string> = {
-    equipo: instalado ? `N° ${instalado}` : 'No se cargó N° de equipo',
-    ubicacion: String(conf.ubicacionEquipo ?? '').trim() || 'No se indicó dónde quedó',
-    cableado: '',
-    alimentacion: '',
-    sensores_modulos: elementos.length ? elementos.join(', ') : 'Ninguno declarado',
-    fotos: `${nFotos(conf.pre)} fotos del PRE, ${nFotos(conf.post)} del POST`,
+    unidad: [String(conf.matricula ?? '').trim(), String(conf.cliente ?? '').trim()].filter(Boolean).join(' · ') || 'Sin datos de la unidad',
+    pre_checklist: textoControles(conf.pre),
+    pre_fotos: `${nFotos(conf.pre)} fotos`,
+    equipo: [instalado ? `N° ${instalado}` : 'No se cargó N° de equipo', elementos.length ? `Elementos: ${elementos.join(', ')}` : ''].filter(Boolean).join(' · '),
+    post_checklist: textoControles(conf.post),
+    post_fotos: `${nFotos(conf.post)} fotos`,
+    instalacion: String(conf.ubicacionEquipo ?? '').trim() || 'No se indicó dónde quedó el equipo',
     funcionamiento: verif?.estado === 'verificado' ? 'La hoja quedó verificada' : verif?.estado === 'con_problemas' ? 'La verificación de la hoja tuvo problemas' : 'Sin verificación en la hoja',
   };
 
@@ -80,6 +100,7 @@ export function armarPasos(conf: Obj): PasoAuditoria[] {
     encontrado: '',
     coincide: null,
     comentario: '',
+    discrepancias: [],
     fotos: [],
   }));
 }
