@@ -124,7 +124,7 @@ export const cancelarAuditoria = asyncHandler(async (req: Request, res: Response
 // --- Auditor --------------------------------------------------------------------------------------------------------
 
 export const plantillaAuditoria = (_req: Request, res: Response) => {
-  res.json({ pasos: PASOS_PLANTILLA.map(({ clave, titulo, pregunta, pideDato, lista }) => ({ clave, titulo, pregunta, pideDato, lista })) });
+  res.json({ pasos: PASOS_PLANTILLA.map(({ clave, titulo, pregunta, pideDato, lista, peso }) => ({ clave, titulo, pregunta, pideDato, lista, peso })) });
 };
 
 // Servicios completos de otros técnicos, para abrir una auditoría por iniciativa propia (buscar por patente, cliente o N° de acta).
