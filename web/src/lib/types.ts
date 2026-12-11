@@ -155,6 +155,8 @@ export interface Usuario {
   // True for the one superadmin account whose role/activo the API refuses to
   // change — see api/src/services/usuario.service.ts.
   protegido: boolean;
+  // Técnico habilitado para auditar servicios de otros (sección Auditorías de la PWA).
+  esAuditor?: boolean;
   createdAt: string;
   updatedAt: string;
 }

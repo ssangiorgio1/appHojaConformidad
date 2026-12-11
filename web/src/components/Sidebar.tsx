@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/AuthContext';
 import {
   IconAlertTriangle,
   IconCalendar,
+  IconCheck,
   IconChevronLeft,
   IconClock,
   IconDocument,
@@ -69,6 +70,12 @@ export const NAV_ITEMS = [
     href: '/reportes/tecnicos',
     label: 'Reportes',
     icon: IconClock,
+    roles: ['coordinacion', 'admin', 'superadmin'] as const,
+  },
+  {
+    href: '/auditorias',
+    label: 'Auditorías',
+    icon: IconCheck,
     roles: ['coordinacion', 'admin', 'superadmin'] as const,
   },
   { href: '/usuarios', label: 'Usuarios', icon: IconUsers, roles: ['admin', 'superadmin'] as const },

@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { IconX } from '@/components/ui/Icons';
 import { updateUsuario, resetUsuarioPassword, listTechnicians, ApiError } from '@/lib/api';
 import { useApiData } from '@/lib/useApiData';
@@ -26,6 +27,7 @@ export function EditUsuarioPanel({
   const [nombre, setNombre] = useState(usuario.nombre);
   const [legajo, setLegajo] = useState(usuario.legajo);
   const [odooUserId, setOdooUserId] = useState(usuario.odooUserId != null ? String(usuario.odooUserId) : '');
+  const [esAuditor, setEsAuditor] = useState(Boolean(usuario.esAuditor));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data: technicians } = useApiData(listTechnicians, []);
@@ -48,6 +50,7 @@ export function EditUsuarioPanel({
         nombre: nombre.trim(),
         legajo: legajo.trim(),
         odooUserId: odooUserId === '' ? null : Number(odooUserId),
+        ...(usuario.role === 'tecnico' ? { esAuditor } : {}),
       });
       onUpdated();
     } catch (err) {
@@ -130,6 +133,18 @@ export function EditUsuarioPanel({
               muestre con este nombre.
             </div>
           </div>
+
+          {usuario.role === 'tecnico' && (
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-muted">Auditor</div>
+                <div className="mt-1 text-[11.5px] font-semibold text-muted">
+                  Ve la sección Auditorías en la app y puede auditar servicios de otros técnicos. Sigue haciendo sus trabajos como siempre.
+                </div>
+              </div>
+              <ToggleSwitch checked={esAuditor} onChange={setEsAuditor} title="Permiso de auditor" />
+            </div>
+          )}
 
           {error && <div className="text-[12.5px] font-semibold text-bad">{error}</div>}
 

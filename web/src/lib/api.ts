@@ -104,6 +104,7 @@ export interface UpdateUsuarioBody {
   role?: UsuarioRole;
   activo?: boolean;
   odooUserId?: number | null;
+  esAuditor?: boolean;
 }
 
 export function updateUsuario(idToken: string, id: string, patch: UpdateUsuarioBody) {
@@ -661,4 +662,65 @@ export function firmarConformidadPublica(
     if (e instanceof ApiError && e.status === 409 && e.message === MENSAJE_API_YA_FIRMADA) return { ok: true as const, yaFirmada: true as const };
     throw e;
   });
+}
+
+// --- Auditorías presenciales (uso interno) ----------------------------------------------------------------------------
+
+export interface PasoAuditoriaDoc {
+  clave: string;
+  declarado: string;
+  estado: 'pendiente' | 'ok' | 'observacion' | 'na';
+  encontrado: string;
+  coincide: boolean | null;
+  comentario: string;
+  fotos: Array<{ url: string; key: string }>;
+}
+
+export type AuditoriaEstado = 'pendiente' | 'en_curso' | 'hecha' | 'cancelada';
+
+export interface AuditoriaDoc {
+  _id: string;
+  conformidadId: string;
+  servicio: { codigoActa: string; cliente: string; matricula: string; fecha: string; tipoServicio: string | null };
+  tecnicoId: string;
+  tecnicoNombre: string;
+  auditorId: string;
+  auditorNombre: string;
+  origen: 'asignada' | 'propia';
+  nota: string;
+  venceAt: string | null;
+  estado: AuditoriaEstado;
+  pasos: PasoAuditoriaDoc[];
+  puntaje: number | null;
+  puntajeSugerido: number | null;
+  resultado: 'aprobada' | 'con_observaciones' | null;
+  comentarioGeneral: string;
+  iniciadaAt: string | null;
+  cerradaAt: string | null;
+  updatedAt: string;
+}
+
+export interface ResumenTecnicoAuditoria {
+  tecnicoId: string;
+  tecnicoNombre: string;
+  auditorias: number;
+  promedio: number;
+  conObservaciones: number;
+  ultima: string | null;
+}
+
+export function listAuditorias(idToken: string, query: { estado?: AuditoriaEstado; auditorId?: string; tecnicoId?: string } = {}) {
+  return apiFetch<{ items: AuditoriaDoc[] }>(`/api/auditorias${queryString(query)}`, idToken);
+}
+
+export function getResumenTecnicosAuditoria(idToken: string) {
+  return apiFetch<{ items: ResumenTecnicoAuditoria[] }>('/api/auditorias/resumen-tecnicos', idToken);
+}
+
+export function asignarAuditoria(idToken: string, body: { conformidadId: string; auditorId: string; nota?: string; venceAt?: string }) {
+  return apiFetch<AuditoriaDoc>('/api/auditorias', idToken, { method: 'POST', body });
+}
+
+export function cancelarAuditoria(idToken: string, id: string) {
+  return apiFetch<AuditoriaDoc>(`/api/auditorias/${id}/cancelar`, idToken, { method: 'POST' });
 }
