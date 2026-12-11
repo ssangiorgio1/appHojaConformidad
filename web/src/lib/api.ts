@@ -675,7 +675,7 @@ export interface PasoAuditoriaDoc {
   comentario: string;
   discrepancias?: string[];
   motivos?: Array<{ item: string; motivo: string }>;
-  fotos: Array<{ url: string; key: string }>;
+  fotos: Array<{ url: string; key: string; texto?: string }>;
 }
 
 export type AuditoriaEstado = 'pendiente' | 'en_curso' | 'hecha' | 'cancelada';

@@ -73,11 +73,12 @@ function Detalle({ a, onCancelar }: { a: AuditoriaDoc; onCancelar: () => void })
             )}
             {p.comentario && <div className="mt-1 text-[12.5px] font-semibold">{p.comentario}</div>}
             {p.fotos.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-3">
                 {p.fotos.map((f) => (
-                  <a key={f.key} href={f.url} target="_blank" rel="noopener noreferrer">
+                  <a key={f.key} href={f.url} target="_blank" rel="noopener noreferrer" className="w-28">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.url} alt="Foto de la auditoría" className="h-16 w-16 rounded-md object-cover" />
+                    <img src={f.url} alt={f.texto || 'Foto de la auditoría'} className="h-20 w-28 rounded-md object-cover" />
+                    {f.texto && <span className="mt-1 block text-[11.5px] font-semibold leading-tight text-text">{f.texto}</span>}
                   </a>
                 ))}
               </div>

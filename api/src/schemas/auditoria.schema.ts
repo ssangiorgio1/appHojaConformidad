@@ -9,6 +9,7 @@ const R2_PUBLIC_BASE = env.R2_PUBLIC_BASE_URL.replace(/\/+$/, '');
 const fotoSchema = z.object({
   url: z.string().min(1).refine((u) => u.startsWith(`${R2_PUBLIC_BASE}/`), 'url must point to the R2 public bucket'),
   key: z.string().min(1),
+  texto: z.string().trim().max(300).optional(),
 });
 
 export const asignarAuditoriaSchema = z.object({

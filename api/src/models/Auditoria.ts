@@ -1,6 +1,7 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
 
-const FotoAuditoriaSchema = new Schema({ url: { type: String, required: true }, key: { type: String, required: true } }, { _id: false });
+// `texto`: lo que el auditor escribió sobre lo que se observa en la foto.
+const FotoAuditoriaSchema = new Schema({ url: { type: String, required: true }, key: { type: String, required: true }, texto: { type: String, default: '' } }, { _id: false });
 
 // Un paso de la lista de chequeo (plantilla fija en services/auditoria.logic.ts). `declarado` es lo que cargó el técnico en
 // su hoja (se congela al crear la auditoría); lo demás lo completa el auditor frente a la unidad.
