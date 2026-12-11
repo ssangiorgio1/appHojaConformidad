@@ -5,7 +5,7 @@ import { HttpError } from '../middleware/error.middleware.js';
 import { AuditoriaModel } from '../models/Auditoria.js';
 import { ConformidadModel } from '../models/Conformidad.js';
 import { UsuarioModel } from '../models/Usuario.js';
-import { armarPasos, coincideSerie, PASOS_PLANTILLA, pasosSinResolver, puntajeSugerido, resultadoDe, type PasoAuditoria } from '../services/auditoria.logic.js';
+import { armarPasos, coincideSerie, PASO_CLAVES, PASOS_PLANTILLA, pasosSinResolver, puntajeSugerido, resultadoDe, type PasoAuditoria } from '../services/auditoria.logic.js';
 import type { AsignarAuditoriaInput, AuditablesQuery, CerrarAuditoriaInput, GuardarAuditoriaInput, ListAuditoriasQuery, PropiaAuditoriaInput } from '../schemas/auditoria.schema.js';
 
 const GESTION = ['coordinacion', 'admin', 'superadmin'];
@@ -197,7 +197,8 @@ export const getAuditoria = asyncHandler(async (req: Request, res: Response) => 
     const resto = sin(conf, ['odooSync', 'preOdooSync', 'pdfReporte', 'duplicado', 'altaEquipo']);
     hoja = { ...resto, pre: sin(resto.pre, ['firma']), post: sin(resto.post, ['firma']) };
   }
-  res.json({ ...a.toObject(), hoja });
+  const doc = a.toObject();
+  res.json({ ...doc, pasos: doc.pasos.filter((p) => (PASO_CLAVES as string[]).includes(p.clave)), hoja });
 });
 
 // Guarda el avance del paso a paso. Se puede llamar las veces que haga falta mientras no esté cerrada.
@@ -206,6 +207,9 @@ export const guardarAuditoria = asyncHandler(async (req: Request, res: Response)
   const a = await auditoriaVisible(req);
   if (idDe(a.auditorId) !== idDe(req.user!.usuarioId)) throw new HttpError(403, 'Solo el auditor asignado puede completarla');
   if (a.estado === 'hecha' || a.estado === 'cancelada') throw new HttpError(409, 'Esta auditoría ya está cerrada');
+
+  // Pasos de una versión anterior de la plantilla (ya no existen) se descartan.
+  a.pasos.splice(0, a.pasos.length, ...a.pasos.filter((p) => (PASO_CLAVES as string[]).includes(p.clave)));
 
   for (const entrada of body.pasos) {
     const paso = a.pasos.find((p) => p.clave === entrada.clave);
