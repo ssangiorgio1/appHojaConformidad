@@ -39,7 +39,7 @@ export default function UsuariosPage() {
   const [editingUsuario, setEditingUsuario] = useState<Usuario | null>(null);
   const [search, setSearch] = useState('');
 
-  async function patch(id: string, body: { role?: UsuarioRole; activo?: boolean }) {
+  async function patch(id: string, body: { role?: UsuarioRole; activo?: boolean; esAuditor?: boolean }) {
     setPendingId(id);
     try {
       const token = await getIdToken();
@@ -94,9 +94,9 @@ export default function UsuariosPage() {
 
       <Card className="p-2.5 pb-4">
         <div className="overflow-x-auto">
-          <div className="min-w-[560px]">
-            <div className="grid grid-cols-[1.8fr_1fr_1fr_60px] pb-2.5 pt-4">
-              {['Usuario', 'Rol', 'Estado', ''].map((h) => (
+          <div className="min-w-[680px]">
+            <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr_60px] pb-2.5 pt-4">
+              {['Usuario', 'Rol', 'Estado', 'Permiso de auditor', ''].map((h) => (
                 <div key={h} className="px-3.5 text-[11px] font-extrabold uppercase tracking-wide text-muted">
                   {h}
                 </div>
@@ -111,7 +111,7 @@ export default function UsuariosPage() {
 
             <div className={`transition-opacity ${loading && data ? 'opacity-60' : ''}`}>
               {filtered.map((u) => (
-                <div key={u._id} className="grid grid-cols-[1.8fr_1fr_1fr_60px] items-center border-t border-line">
+                <div key={u._id} className="grid grid-cols-[1.8fr_1fr_1fr_1fr_60px] items-center border-t border-line">
                   <div className="flex items-center gap-3 p-3.5">
                     <div className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-primary-50 text-xs font-extrabold text-primary-700">
                       {initials(u)}
@@ -149,6 +149,20 @@ export default function UsuariosPage() {
                       title={u.role === 'superadmin' ? 'Las cuentas superadmin no se pueden desactivar.' : undefined}
                       onChange={(next) => patch(u._id, { activo: next })}
                     />
+                  </div>
+                  <div className="p-3.5">
+                    {u.role === 'tecnico' ? (
+                      <ToggleSwitch
+                        checked={Boolean(u.esAuditor)}
+                        disabled={pendingId === u._id}
+                        title="Permite ver la sección Auditorías en la app y auditar servicios de otros técnicos"
+                        onChange={(next) => patch(u._id, { esAuditor: next })}
+                      />
+                    ) : (
+                      <span className="text-xs font-semibold text-muted" title="El permiso de auditor es solo para técnicos">
+                        —
+                      </span>
+                    )}
                   </div>
                   <div className="p-3.5">
                     <button
