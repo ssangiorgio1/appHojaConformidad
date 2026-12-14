@@ -295,6 +295,7 @@ export interface Phase {
   item6PresionDetalle?: string;
   item6TempDetalle?: string;
   item1Detalle?: string;
+  item1IgnicionDetalle?: string;
   item2Detalle?: string;
   item3Detalle?: string;
   item4Detalle?: string;
@@ -552,6 +553,28 @@ export interface ExportTrabajosTecnicoRespuesta {
   tecnico: string;
   hojas: HojaExport[];
   resumen: { trabajos: number; fallidas: number; retiros: number; madrugada: number };
+}
+
+// Exportes mensuales de trabajos por técnico (GET /api/reportes/exportes-trabajos): Excel con estilo, guardados en el servidor.
+export interface ExporteTrabajosItem {
+  id: string;
+  mes: string;
+  tecnicoId: string;
+  tecnicoNombre: string;
+  nombreArchivo: string;
+  resumen: { trabajos: number; fallidas: number; retiros: number; madrugada: number };
+  origen: 'cron' | 'manual';
+  generadoEn: string;
+}
+export interface ExportesTrabajosRespuesta {
+  meses: string[];
+  mes: string | null;
+  items: ExporteTrabajosItem[];
+}
+export interface GenerarExportesTrabajosRespuesta {
+  mes: string;
+  generados: Array<{ tecnico: string; trabajos: number; fallidas: number; retiros: number }>;
+  sinActividad: number;
 }
 
 // Respuesta de GET /api/conformidades/export: todo lo que muestra el listado con los filtros del momento, en las hojas del Excel

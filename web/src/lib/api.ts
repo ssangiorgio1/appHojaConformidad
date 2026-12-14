@@ -1,6 +1,8 @@
 import type { RutaAcceso, TerritorioTecnico } from "./rutasAcceso";
 import type {
   CalendarTask,
+  ExportesTrabajosRespuesta,
+  GenerarExportesTrabajosRespuesta,
   ConformidadDoc,
   EquipoCoincidencia,
   EstadoEquipo,
@@ -307,6 +309,24 @@ export function getReporteTecnicos(idToken: string, query: ReporteVisitasQuery =
 // Excel de trabajos de UN técnico en un período: trabajos hechos, visitas fallidas y retiros (ver exportTrabajosTecnico en el API).
 export function exportTrabajosTecnico(idToken: string, query: { tecnicoId: string; fechaDesde: string; fechaHasta: string }) {
   return apiFetch<ExportTrabajosTecnicoRespuesta>(`/api/reportes/tecnicos/trabajos/export${reporteVisitasQueryString(query)}`, idToken);
+}
+
+// Exportes mensuales de trabajos por técnico (Excel con estilo guardado; los genera el cron del día 1 o se piden a mano).
+export function listExportesTrabajos(idToken: string, mes?: string) {
+  return apiFetch<ExportesTrabajosRespuesta>(`/api/reportes/exportes-trabajos${mes ? `?mes=${mes}` : ''}`, idToken);
+}
+
+export function generarExportesTrabajos(idToken: string, mes: string) {
+  return apiFetch<GenerarExportesTrabajosRespuesta>('/api/reportes/exportes-trabajos/generar', idToken, { method: 'POST', body: { mes } });
+}
+
+export async function getExporteTrabajosArchivo(idToken: string, id: string): Promise<Blob> {
+  const res = await fetch(`${API_URL}/api/reportes/exportes-trabajos/${id}/archivo`, { headers: { Authorization: `Bearer ${idToken}` } });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error ?? res.statusText);
+  }
+  return res.blob();
 }
 
 export function listVisitasAbiertas(idToken: string) {

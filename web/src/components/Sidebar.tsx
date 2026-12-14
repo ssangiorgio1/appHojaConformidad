@@ -12,6 +12,7 @@ import {
   IconChevronLeft,
   IconClock,
   IconDocument,
+  IconDownload,
   IconGrid,
   IconMap,
   IconLogout,
@@ -70,6 +71,12 @@ export const NAV_ITEMS = [
     href: '/reportes/tecnicos',
     label: 'Reportes',
     icon: IconClock,
+    roles: ['coordinacion', 'admin', 'superadmin'] as const,
+  },
+  {
+    href: '/reportes/trabajos',
+    label: 'Exportes de trabajos',
+    icon: IconDownload,
     roles: ['coordinacion', 'admin', 'superadmin'] as const,
   },
   {
