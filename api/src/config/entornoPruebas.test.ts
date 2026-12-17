@@ -52,25 +52,40 @@ describe('motivosDeBloqueo', () => {
     expect(motivosDeBloqueo({ MONGODB_URI: ATLAS, ODOO_URL: PRODUCCION, PERMITIR_BASE_REAL: '1' })).toEqual([]);
   });
   it('en pruebas con Mongo local y Odoo de desarrollo deja arrancar', () => {
-    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', MONGODB_URI: LOCAL, ODOO_URL: STAGING })).toEqual([]);
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '1', MONGODB_URI: LOCAL, ODOO_URL: STAGING })).toEqual([]);
   });
   it('en pruebas bloquea Mongo remoto y Odoo de producción, aunque haya PERMITIR_BASE_REAL', () => {
-    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', MONGODB_URI: ATLAS, ODOO_URL: STAGING })).toHaveLength(1);
-    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', MONGODB_URI: LOCAL, ODOO_URL: PRODUCCION })).toHaveLength(1);
-    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', MONGODB_URI: ATLAS, ODOO_URL: PRODUCCION, PERMITIR_BASE_REAL: '1' })).toHaveLength(2);
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '1', MONGODB_URI: ATLAS, ODOO_URL: STAGING })).toHaveLength(1);
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '1', MONGODB_URI: LOCAL, ODOO_URL: PRODUCCION })).toHaveLength(1);
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '1', MONGODB_URI: ATLAS, ODOO_URL: PRODUCCION, PERMITIR_BASE_REAL: '1' })).toHaveLength(2);
+  });
+});
+
+describe('motivosDeBloqueo: en pruebas R2 tiene que estar deshabilitado', () => {
+  it('sin R2_DESHABILITADO=1 no arranca: no se suben fotos al bucket real', () => {
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', MONGODB_URI: LOCAL, ODOO_URL: STAGING })).toHaveLength(1);
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '0', MONGODB_URI: LOCAL, ODOO_URL: STAGING })).toHaveLength(1);
+  });
+
+  it('con R2_DESHABILITADO=1 queda en orden', () => {
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '1', MONGODB_URI: LOCAL, ODOO_URL: STAGING })).toEqual([]);
+  });
+
+  it('fuera del entorno de pruebas no cambia nada', () => {
+    expect(motivosDeBloqueo({ MONGODB_URI: LOCAL, ODOO_URL: PRODUCCION, EN_RENDER: true })).toEqual([]);
   });
 });
 
 describe('motivosDeBloqueo: Odoo de producción en pruebas solo con ODOO_SOLO_LECTURA=1', () => {
   const ATLAS = 'mongodb+srv://u:p@cluster0.x.mongodb.net/wara';
   it('en pruebas, Mongo local y Odoo de producción en solo lectura deja arrancar', () => {
-    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', MONGODB_URI: LOCAL, ODOO_URL: PRODUCCION, ODOO_SOLO_LECTURA: '1' })).toEqual([]);
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '1', MONGODB_URI: LOCAL, ODOO_URL: PRODUCCION, ODOO_SOLO_LECTURA: '1' })).toEqual([]);
   });
   it('ODOO_SOLO_LECTURA=0 o sin definir sigue bloqueando el Odoo de producción', () => {
-    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', MONGODB_URI: LOCAL, ODOO_URL: PRODUCCION, ODOO_SOLO_LECTURA: '0' })).toHaveLength(1);
-    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', MONGODB_URI: LOCAL, ODOO_URL: PRODUCCION })).toHaveLength(1);
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '1', MONGODB_URI: LOCAL, ODOO_URL: PRODUCCION, ODOO_SOLO_LECTURA: '0' })).toHaveLength(1);
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '1', MONGODB_URI: LOCAL, ODOO_URL: PRODUCCION })).toHaveLength(1);
   });
   it('solo lectura no habilita una Mongo remota en pruebas', () => {
-    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', MONGODB_URI: ATLAS, ODOO_URL: PRODUCCION, ODOO_SOLO_LECTURA: '1' })).toHaveLength(1);
+    expect(motivosDeBloqueo({ WARA_ENTORNO: 'pruebas', R2_DESHABILITADO: '1', MONGODB_URI: ATLAS, ODOO_URL: PRODUCCION, ODOO_SOLO_LECTURA: '1' })).toHaveLength(1);
   });
 });

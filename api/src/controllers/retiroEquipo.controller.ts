@@ -13,6 +13,7 @@ import { condicionesDeBusqueda } from '../services/retiroEquipoBusqueda.js';
 import { tecnicoIdsDeQuery } from '../services/conformidadesExport.service.js';
 import { destinosDeActas } from '../services/cambioUnidadVinculo.service.js';
 import { notificarEstadoVisita } from '../services/telegram.service.js';
+import { avisarActaBo4 } from '../services/bo4Puente.js';
 import { markParentStageHechoIfAllChildrenResolved, markTaskStageHecho, markTaskStateHecho } from '../services/calendarTask.service.js';
 import type { AltaRetiroEquipoInput, CreateRetiroEquipoInput, ListRetirosEquipoQuery } from '../schemas/retiroEquipo.schema.js';
 
@@ -127,6 +128,9 @@ export const createRetiroEquipo = asyncHandler(async (req: Request, res: Respons
       console.error('RETIRO_EQUIPO_CIERRE_ODOO_FAILED', acta.id, err);
     }
   }
+
+  // Puente a bo4 (solo en el entorno de pruebas; en producción no actúa): el acta ya terminada, con el técnico resuelto.
+  avisarActaBo4({ ...acta.toObject(), tecnicoId: { nombre: tecnico?.nombre ?? '', email: tecnico?.email ?? '' } });
 
   res.status(201).json(acta.toObject());
 });

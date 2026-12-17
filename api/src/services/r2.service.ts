@@ -60,7 +60,13 @@ export function buildIncidenciaFirmaKey(localId: string, fecha: string): string 
   return `firmas/${year}/${month}/incidencia_${deriveOpaqueSuffix(localId)}_firma.png`;
 }
 
-export async function createPresignedUploadUrl(key: string, contentType: string) {
+// Con R2 deshabilitado (R2_DESHABILITADO=1, entorno de pruebas de bo4) la "subida" va a este sumidero de la propia API, que descarta
+// el archivo, y la URL pública (bajo R2_PUBLIC_BASE_URL, que en ese entorno apunta a la propia API) muestra una imagen "no disponible".
+export async function createPresignedUploadUrl(key: string, contentType: string, apiBase?: string) {
+  if (env.R2_DESHABILITADO) {
+    const base = (apiBase ?? '').replace(/\/$/, '');
+    return { uploadUrl: `${base}/api/uploads/descartar`, publicUrl: publicUrlFor(key) };
+  }
   const command = new PutObjectCommand({
     Bucket: env.R2_BUCKET_NAME,
     Key: key,
@@ -75,6 +81,7 @@ export async function createPresignedUploadUrl(key: string, contentType: string)
 // round-trip needed, unlike the presigned-upload flow above which exists so
 // the mobile app can upload straight from the device.
 export async function uploadBuffer(key: string, body: Buffer, contentType: string): Promise<{ publicUrl: string }> {
+  if (env.R2_DESHABILITADO) return { publicUrl: publicUrlFor(key) };
   await r2Client.send(new PutObjectCommand({ Bucket: env.R2_BUCKET_NAME, Key: key, Body: body, ContentType: contentType }));
   return { publicUrl: publicUrlFor(key) };
 }

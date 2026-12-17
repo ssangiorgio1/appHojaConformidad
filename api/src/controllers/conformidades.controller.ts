@@ -19,6 +19,7 @@ import {
 } from '../services/conformidadesExport.service.js';
 import { pushConformidadToTicket, verifyTicketExists, OdooError } from '../services/odoo.service.js';
 import { notificarEstadoVisita } from '../services/telegram.service.js';
+import { avisarConformidadBo4 } from '../services/bo4Puente.js';
 import { cerrarVisitaLoteSiTodoResuelto } from '../services/loteVisita.service.js';
 import { procesarDerivacion } from '../services/derivacion.service.js';
 import { buildConformidadPdfBuffer as renderConformidadPdf, buildCambioCompletoPdfBuffer } from '../services/pdf.service.js';
@@ -444,6 +445,16 @@ export const patchConformidad = asyncHandler(async (req: Request, res: Response)
   }
 
   await record.save();
+
+  // Puente a bo4 (solo en el entorno de pruebas; en producción no actúa): la hoja como quedó, con el técnico resuelto.
+  void (async () => {
+    try {
+      const tecnico = record.tecnicoId ? await UsuarioModel.findById(record.tecnicoId).select('nombre email').lean() : null;
+      avisarConformidadBo4({ ...record.toObject(), tecnicoId: { nombre: tecnico?.nombre ?? '', email: tecnico?.email ?? '' } });
+    } catch (err) {
+      console.error('BO4_PUENTE_CONFORMIDAD', err instanceof Error ? err.message : err);
+    }
+  })();
 
   // Decoupled del guardado a propósito, mismo criterio que syncConformidadToOdoo
   // más abajo: si Telegram está caído o el cliente nunca hizo opt-in, eso

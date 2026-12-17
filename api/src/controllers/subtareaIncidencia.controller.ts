@@ -11,6 +11,7 @@ import { IncidenciaDestinatarioModel } from '../models/IncidenciaDestinatario.js
 import { postSubtareaNoEncontrada, postTicketNote, pushReprogramacionToTicket, scheduleSubtareaReprogramarActivity } from '../services/odoo.service.js';
 import { buildReprogramacionPdfBuffer, buildConstanciaVisitaFallidaPdfBuffer, buildReprogramacionClientePdfBuffer } from '../services/pdf.service.js';
 import { buildIncidenciaFirmaKey, uploadBuffer } from '../services/r2.service.js';
+import { avisarVisitaBo4, avisoDeIncidencia, destinoBo4 } from '../services/bo4Puente.js';
 import { formatoFechaHora } from '../services/reprogramacionPdf.js';
 import {
   odooTaskUrl,
@@ -130,6 +131,9 @@ export const createSubtareaIncidencia = asyncHandler(async (req: Request, res: R
   });
 
   const usuario = await UsuarioModel.findById(req.user!.usuarioId);
+
+  // Aviso a bo4 (solo en el trabajo de bo4: apagado y sin efecto si no está configurado; no espera ni lanza).
+  avisarVisitaBo4(avisoDeIncidencia(incidencia, usuario?.nombre || usuario?.email || ''));
   const titulo =
     body.tipo === 'reprogramado_cliente'
       ? 'El cliente pidió reprogramar la visita'
@@ -336,6 +340,21 @@ export const listSubtareaIncidencias = asyncHandler(async (req: Request, res: Re
 // solo quiere tildar el check).
 const REPROGRAMAR_ROLES = new Set(['coordinacion', 'admin', 'superadmin']);
 
+/**
+ * Avisa a bo4 de cómo quedó la incidencia después de un cambio de estado (rechazada, reprogramada, resuelta): el mismo aviso del
+ * alta, con el estado y las fechas de ahora. Solo en el trabajo de bo4: sin el puente configurado ni siquiera lee al técnico. Nunca
+ * lanza ni demora la respuesta.
+ */
+async function avisarCambioDeIncidenciaBo4(incidencia: { tecnicoId: unknown } & Parameters<typeof avisoDeIncidencia>[0]): Promise<void> {
+  if (!destinoBo4()) return;
+  try {
+    const tecnico = await UsuarioModel.findById(incidencia.tecnicoId as never);
+    avisarVisitaBo4(avisoDeIncidencia(incidencia, tecnico?.nombre || tecnico?.email || ''));
+  } catch (err) {
+    console.error('BO4_PUENTE_INCIDENCIA_FALLO', String(incidencia._id), err instanceof Error ? err.message : err);
+  }
+}
+
 export const resolveSubtareaIncidencia = asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as ResolveSubtareaIncidenciaInput;
   const incidencia = await SubtareaIncidenciaModel.findById(req.params.id);
@@ -353,6 +372,7 @@ export const resolveSubtareaIncidencia = asyncHandler(async (req: Request, res: 
       { new: true },
     );
     if (!rechazada) throw new HttpError(409, mensajeNoSePuedeRechazar());
+    void avisarCambioDeIncidenciaBo4(rechazada);
     res.json(rechazada.toObject());
     return;
   }
@@ -562,6 +582,7 @@ export const resolveSubtareaIncidencia = asyncHandler(async (req: Request, res: 
     }
   }
   await incidencia.save();
+  void avisarCambioDeIncidenciaBo4(incidencia);
 
   res.json({ ...incidencia.toObject(), parentDateMoved });
 });

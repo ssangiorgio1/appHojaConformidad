@@ -32,7 +32,7 @@ export const createPresignedUrl = asyncHandler(async (req: Request, res: Respons
     contentType: body.contentType,
     indice: body.indice,
   });
-  const { uploadUrl, publicUrl } = await createPresignedUploadUrl(key, body.contentType);
+  const { uploadUrl, publicUrl } = await createPresignedUploadUrl(key, body.contentType, `${req.protocol}://${req.get('host')}`);
 
   res.json({ codigoActa, key, uploadUrl, publicUrl });
 });

@@ -40,6 +40,7 @@ export function motivosDeBloqueo(cfg: {
   NODE_ENV?: string;
   PERMITIR_BASE_REAL?: string;
   ODOO_SOLO_LECTURA?: string;
+  R2_DESHABILITADO?: string;
 }): string[] {
   const motivos: string[] = [];
   const mongoLocal = hostDeMongo(cfg.MONGODB_URI) !== null;
@@ -53,6 +54,10 @@ export function motivosDeBloqueo(cfg: {
     );
   }
   if (enPruebas) {
+    // En pruebas no se sube nada al bucket real de fotos: las fotos y firmas quedan "no disponibles" (R2_DESHABILITADO=1).
+    if (cfg.R2_DESHABILITADO !== '1') {
+      motivos.push('R2_DESHABILITADO no está en 1: en pruebas no se suben fotos ni firmas al bucket real de R2.');
+    }
     // El Odoo de producción solo se admite en pruebas si la API está en solo lectura (ODOO_SOLO_LECTURA=1, ver config/odoo.ts).
     if (!esOdooDeDesarrollo(cfg.ODOO_URL) && cfg.ODOO_SOLO_LECTURA !== '1') {
       motivos.push(
